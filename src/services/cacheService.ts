@@ -1,5 +1,5 @@
 // src/services/cacheService.ts
-import { collection, doc, onSnapshot, Unsubscribe, query, orderBy, limit } from 'firebase/firestore';
+import { collection, doc, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { db } from '../firebase';
 
 type Listener<T> = (data: T) => void;
@@ -107,14 +107,5 @@ export const seasonCache = new SubscriptionCache<any>((onUpdate) => {
     } else {
       onUpdate({ currentYear: 2026, status: 'ongoing' });
     }
-  });
-});
-
-// 7. News Cache (collection 'news')
-export const newsCache = new SubscriptionCache<any[]>((onUpdate) => {
-  const q = query(collection(db, 'news'), orderBy('timestamp', 'desc'), limit(200));
-  return onSnapshot(q, (snapshot) => {
-    const list = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    onUpdate(list);
   });
 });

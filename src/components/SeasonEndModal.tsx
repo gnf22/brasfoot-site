@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { SeasonData, NewsItem, createNewsItem, updateSeasonYear, calculateGoalXP, getRandomFiredNews, formatGoalName, calculateNextSeasonGoals } from '../services/seasonService';
+import { SeasonData, NewsItem, updateSeasonYear, calculateGoalXP, formatGoalName, calculateNextSeasonGoals } from '../services/seasonService';
 import AlertModal, { AlertMessage } from './AlertModal';
 
 interface Team {
@@ -154,14 +154,6 @@ const SeasonEndModal: React.FC<SeasonEndModalProps> = ({
             interestedUsers: [],
             goals: nextSeasonGoals
           });
-
-          await createNewsItem(
-            getRandomFiredNews(team.ownerName || 'Técnico', team.name, season.currentYear, newPrestige, {
-              coachPhotoUrl: team.ownerPhoto || ownerObj?.photoURL || '',
-              teamLogoUrl: team.logoUrl || '',
-              prestige: newPrestige
-            })
-          );
         } else {
           const startYear = team.contractStartYear || season.currentYear;
           const years = team.contractYears || 2;
@@ -241,16 +233,8 @@ const SeasonEndModal: React.FC<SeasonEndModalProps> = ({
       const articleTitle = `Balanço da Temporada ${season.currentYear}`;
       const articleContent = `A Temporada ${season.currentYear} chegou ao fim! Confira a avaliação oficial de prestígio dos técnicos, o cumprimento das metas estipuladas e as decisões da diretoria de todos os clubes do futebol brasileiro.\n\nClique para ler a matéria completa com os cards de desempenho do Globo Esporte.`;
 
-      const newsId = await createNewsItem({
-        title: articleTitle,
-        content: articleContent,
-        type: 'season_end',
-        date: `Temporada ${season.currentYear}`,
-        seasonReportList
-      });
-
       const fullReport: NewsItem = {
-        id: newsId,
+        id: `temporada-${season.currentYear}`,
         title: articleTitle,
         content: articleContent,
         type: 'season_end',

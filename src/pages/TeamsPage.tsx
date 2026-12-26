@@ -4,14 +4,13 @@ import { db } from '../firebase';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import TournamentsView from '../components/TournamentsView';
-import { SeasonData, NewsItem, updateSeasonYear, createNewsItem, getRandomTransferNews, getRandomResignationNews, getAdminExpulsionNews, calculateGoalXP, formatGoalName } from '../services/seasonService';
-import NewsFeed from '../components/NewsFeed';
+import { SeasonData, NewsItem, updateSeasonYear, calculateGoalXP, formatGoalName } from '../services/seasonService';
 import SeasonEndModal from '../components/SeasonEndModal';
 import SeasonReportModal from '../components/SeasonReportModal';
 import RenewalModal from '../components/RenewalModal';
 import ClubDetailsModal from '../components/ClubDetailsModal';
 import AlertModal, { AlertMessage } from '../components/AlertModal';
-import { teamsCache, nationalTeamsCache, usersCache, globalSettingsCache, seasonCache, newsCache } from '../services/cacheService';
+import { teamsCache, nationalTeamsCache, usersCache, globalSettingsCache, seasonCache } from '../services/cacheService';
 
 interface Team {
   id: string;
@@ -46,9 +45,8 @@ const TeamsPage: React.FC = () => {
   const [nationalTeams, setNationalTeams] = useState<Team[]>([]);
   const [allUsers, setAllUsers] = useState<any[]>([]);
   
-  // Season and News State
+  // Season State
   const [season, setSeason] = useState<SeasonData>({ currentYear: 2026, status: 'ongoing' });
-  const [news, setNews] = useState<NewsItem[]>([]);
   const [seasonEndModalOpen, setSeasonEndModalOpen] = useState(false);
   const [globoEsporteModalOpen, setGloboEsporteModalOpen] = useState(false);
   const [selectedNewsArticle, setSelectedNewsArticle] = useState<NewsItem | null>(null);
@@ -135,7 +133,6 @@ const TeamsPage: React.FC = () => {
     });
 
     const unsubscribeSeason = seasonCache.subscribe((s) => setSeason(s));
-    const unsubscribeNews = newsCache.subscribe((list) => setNews(list));
     const unsubscribeUsers = usersCache.subscribe((list) => {
       setAllUsers(list);
     });
@@ -145,7 +142,6 @@ const TeamsPage: React.FC = () => {
       unsubscribeNational();
       unsubscribeSettings();
       unsubscribeSeason();
-      unsubscribeNews();
       unsubscribeUsers();
     };
   }, []);
@@ -362,21 +358,6 @@ const TeamsPage: React.FC = () => {
       const userRef = doc(db, 'users', team.ownerId);
       await updateDoc(teamRef, { ownerId: null, ownerName: null, ownerPhoto: null });
       await updateDoc(userRef, { [userField]: null });
-
-      if (team.ownerName) {
-        const ownerObj = allUsers.find(u => u.id === team.ownerId);
-        const newsItem = getAdminExpulsionNews(
-          team.ownerName,
-          team.name,
-          season.currentYear,
-          {
-            coachPhotoUrl: team.ownerPhoto || ownerObj?.photoURL || undefined,
-            teamLogoUrl: team.logoUrl,
-            prestige: ownerObj?.prestige
-          }
-        );
-        await createNewsItem(newsItem);
-      }
     } catch (error) {
       console.error(error);
     }
@@ -501,23 +482,6 @@ const TeamsPage: React.FC = () => {
           declaredInterestTeamId: null
         })
       ]);
-
-      try {
-        const newsItem = getRandomTransferNews(
-          winnerUserObj.name || 'Treinador',
-          team.name || 'Clube',
-          season?.currentYear || new Date().getFullYear() || 2026,
-          {
-            coachPhotoUrl: winnerUserObj.photoURL || undefined,
-            teamLogoUrl: team.logoUrl || undefined,
-            prestige: winnerUserObj.prestige ?? 70
-          }
-        );
-        await createNewsItem(newsItem);
-        console.log("Notícia de transferência criada com sucesso:", newsItem);
-      } catch (newsError) {
-        console.error("Erro ao criar notícia de assinar (TeamsPage handleAprovarUnico):", newsError);
-      }
     } catch (error: any) {
       console.error(error);
       setAlertMsg({ title: 'Erro', message: 'Erro ao aprovar treinador.', type: 'error' });
@@ -579,16 +543,6 @@ const TeamsPage: React.FC = () => {
         }),
         updateDoc(userRef, { [userField]: null })
       ]);
-
-      if (currentView === 'clubes') {
-        createNewsItem(
-          getRandomResignationNews(userData.name, confirmDemitirTeam.name, season.currentYear, {
-            coachPhotoUrl: userData.photoURL || '',
-            teamLogoUrl: confirmDemitirTeam.logoUrl || '',
-            prestige: userData.prestige ?? 70
-          })
-        );
-      }
       setConfirmDemitirTeam(null);
     } catch (error) {
       console.error(error);
@@ -721,42 +675,9 @@ const TeamsPage: React.FC = () => {
        }
        
        if (newTeamId && targetTeam && userObj) {
-          try {
-            const newsItem = getRandomTransferNews(
-              userObj.name || 'Treinador',
-              targetTeam.name || 'Clube',
-              season?.currentYear || new Date().getFullYear() || 2026,
-              {
-                coachPhotoUrl: userObj.photoURL || undefined,
-                teamLogoUrl: targetTeam.logoUrl || undefined,
-                prestige: userObj.prestige ?? 70
-              }
-            );
-            await createNewsItem(newsItem);
-          } catch (ne) {
-            console.error("Erro ao gerar notícia de transferência no reassign:", ne);
-          }
           await updateDoc(doc(db, coll, newTeamId), { ownerId: userId, ownerName: userObj.name, ownerPhoto: userObj.photoURL || null });
           await updateDoc(userRef, { [userField]: newTeamId });
        } else if (newTeamId === 'remove') {
-          if (currentTeamId && userObj) {
-            const sourceTeam = sourceTeams.find(t => t.id === currentTeamId);
-            try {
-              const newsItem = getRandomResignationNews(
-                userObj.name || 'Treinador',
-                sourceTeam?.name || 'Clube',
-                season?.currentYear || new Date().getFullYear() || 2026,
-                {
-                  coachPhotoUrl: userObj.photoURL || undefined,
-                  teamLogoUrl: sourceTeam?.logoUrl || undefined,
-                  prestige: userObj.prestige ?? 70
-                }
-              );
-              await createNewsItem(newsItem);
-            } catch (ne) {
-              console.error("Erro ao gerar notícia de saída no reassign:", ne);
-            }
-          }
           await updateDoc(userRef, { [userField]: null });
        }
     } catch(e){
@@ -774,24 +695,8 @@ const TeamsPage: React.FC = () => {
     setProcessing(true);
     try {
       const coll = currentView === 'clubes' ? 'teams' : 'national_teams';
-      const allTeamsList = [...teams, ...nationalTeams];
       if (currentTeamId) {
-        const t = allTeamsList.find((tm: Team) => tm.id === currentTeamId);
-        const u = allUsers.find(x => x.id === userId);
         await updateDoc(doc(db, coll, currentTeamId), { ownerId: null, ownerName: null, ownerPhoto: null });
-        if (t && u) {
-          const newsItem = getAdminExpulsionNews(
-            u.name,
-            t.name,
-            season.currentYear,
-            {
-              coachPhotoUrl: u.photoURL || undefined,
-              teamLogoUrl: t.logoUrl,
-              prestige: u.prestige
-            }
-          );
-          await createNewsItem(newsItem);
-        }
       }
       await deleteDoc(doc(db, 'users', userId));
       setSelectedUsers(prev => prev.filter(id => id !== userId));
@@ -810,26 +715,11 @@ const TeamsPage: React.FC = () => {
     try {
       const coll = currentView === 'clubes' ? 'teams' : 'national_teams';
       const userField = currentView === 'clubes' ? 'teamId' : 'nationalTeamId';
-      const allTeamsList = [...teams, ...nationalTeams];
       for (const userId of selectedUsers) {
         const u = allUsers.find(x => x.id === userId);
         if (u && u[userField]) {
-          const t = allTeamsList.find((tm: Team) => tm.id === u[userField]);
           await updateDoc(doc(db, coll, u[userField]), { ownerId: null, ownerName: null, ownerPhoto: null });
           await updateDoc(doc(db, 'users', userId), { [userField]: null });
-          if (t) {
-            const newsItem = getAdminExpulsionNews(
-              u.name,
-              t.name,
-              season.currentYear,
-              {
-                coachPhotoUrl: u.photoURL || undefined,
-                teamLogoUrl: t.logoUrl,
-                prestige: u.prestige
-              }
-            );
-            await createNewsItem(newsItem);
-          }
         }
       }
       setSelectedUsers([]);
@@ -1263,14 +1153,6 @@ const TeamsPage: React.FC = () => {
             );
           })}
 
-          <NewsFeed
-            news={news}
-            isAdmin={isAdmin}
-            onOpenReport={(item) => {
-              setSelectedNewsArticle(item);
-              setGloboEsporteModalOpen(true);
-            }}
-          />
         </div>
       ) : (
         <TournamentsView type={currentView as 'world_cup' | 'euro_copa'} />

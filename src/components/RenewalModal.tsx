@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { UserData } from '../services/userService';
-import { SeasonData, createNewsItem, getRandomRenewalNews, getRandomResignationNews } from '../services/seasonService';
+import { SeasonData } from '../services/seasonService';
 import AlertModal, { AlertMessage } from './AlertModal';
 
 interface RenewalModalProps {
@@ -32,13 +32,6 @@ const RenewalModal: React.FC<RenewalModalProps> = ({ userData, season, onClose }
         contractStartYear: season.currentYear,
         contractYears: pending.years
       });
-
-      await createNewsItem(
-        getRandomRenewalNews(userData.name, pending.teamName, season.currentYear, pending.years, {
-          coachPhotoUrl: userData.photoURL || '',
-          prestige: userData.prestige ?? 70
-        })
-      );
 
       setAlertMsg({
         title: 'Contrato Renovado!',
@@ -73,13 +66,6 @@ const RenewalModal: React.FC<RenewalModalProps> = ({ userData, season, onClose }
         ownerPhoto: null,
         interestedUsers: []
       });
-
-      await createNewsItem(
-        getRandomResignationNews(userData.name, pending.teamName, season.currentYear, {
-          coachPhotoUrl: userData.photoURL || '',
-          prestige: userData.prestige ?? 70
-        })
-      );
 
       setAlertMsg({
         title: 'Livre no Mercado',

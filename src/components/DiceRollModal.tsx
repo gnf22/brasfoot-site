@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { doc, onSnapshot, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../hooks/useAuth';
-import { createNewsItem, getRandomDisputeWinnerNews } from '../services/seasonService';
 
 export interface DiceParticipant {
   uid: string;
@@ -115,24 +114,6 @@ const DiceRollModal: React.FC = () => {
         setAssigningWinner(true);
         try {
           const losers = updatedParticipants.filter(p => p.uid !== winner.uid);
-          const loserNames = losers.map(p => p.name).filter(Boolean);
-          
-          try {
-            const newsItem = getRandomDisputeWinnerNews(
-              winner.name || 'Treinador',
-              diceEvent.teamName || 'Clube',
-              loserNames,
-              new Date().getFullYear(),
-              {
-                coachPhotoUrl: winner.photoURL || undefined,
-                teamLogoUrl: diceEvent.teamLogoUrl || undefined
-              }
-            );
-            await createNewsItem(newsItem);
-            console.log("Notícia de disputa do sorteio criada com sucesso:", newsItem);
-          } catch (newsError) {
-            console.error("Erro ao criar notícia de disputa do sorteio:", newsError);
-          }
 
           let collectionType = diceEvent.collectionType || 'teams';
           let teamRef = doc(db, collectionType, diceEvent.teamId);
