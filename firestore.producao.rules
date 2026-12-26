@@ -1,0 +1,18 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function secreta(colecao) { return colecao.matches('candidaturas.*'); }
+    function admin() { return request.auth != null && request.auth.token.email == 'gnferreira2000@gmail.com'; }
+
+    // candidaturas da escolha de técnicos: só o próprio técnico e o admin leem e gravam
+    match /{colecao}/{uid} {
+      allow read, write: if secreta(colecao) && request.auth != null && (request.auth.uid == uid || admin());
+    }
+
+    // todo o resto continua aberto como antes (o site do ranking lê sem login)
+    match /{colecao}/{document=**} {
+      allow read, write: if !secreta(colecao);
+    }
+  }
+}
