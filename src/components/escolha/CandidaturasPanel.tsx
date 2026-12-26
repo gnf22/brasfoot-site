@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { onSnapshot } from 'firebase/firestore';
-import { CONTEXTOS, Candidatura, ContextoId, MAX_OPCOES, TEXTOS, TimeBasico, UsuarioBasico, colecaoCandidaturas, salvarOpcoes } from '../../services/escolhaService';
+import { CONTEXTOS, Candidatura, ContextoId, MAX_OPCOES, TEXTOS, TimeBasico, UsuarioBasico, colecaoCandidaturas, contarCandidaturas, corrigirContagem, salvarOpcoes } from '../../services/escolhaService';
+import { contagemCaches } from '../../services/cacheService';
+import Av from './Av';
 import './escolha.css';
 
 interface Props {
@@ -29,6 +31,28 @@ const CandidaturasPanel: React.FC<Props> = ({ ctx, uid, temClube, opcoes, teams,
       setEnviadas(Object.fromEntries(s.docs.map(d => [d.id, d.data() as Candidatura]))));
   }, [isAdmin, ctx]);
 
+  // o navegador do admin mantém a contagem pública certa
+  const [publica, setPublica] = useState<Record<string, number> | null>(null);
+  useEffect(() => (isAdmin ? contagemCaches[ctx].subscribe(setPublica) : undefined), [isAdmin, ctx]);
+  useEffect(() => {
+    if (!isAdmin || publica === null) return;
+    corrigirContagem(ctx, contarCandidaturas(enviadas), publica).catch(console.error);
+  }, [isAdmin, ctx, enviadas, publica]);
+
+  // só o admin: quem se candidatou a cada time
+  const porTime: Record<string, { uid: string; nome: string; foto?: string; ordem: number }[]> = {};
+  if (isAdmin) {
+    Object.entries(enviadas).forEach(([u, c]) => (c.opcoes || []).forEach((t, i) => {
+      const us = users.find(x => x.id === u);
+      (porTime[t] ||= []).push({ uid: u, nome: us?.name ?? '—', foto: us?.photoURL, ordem: i + 1 });
+    }));
+    Object.values(porTime).forEach(l => l.sort((a, b) => a.ordem - b.ordem));
+  }
+  const timesComCand = Object.keys(porTime)
+    .map(id => teams.find(t => t.id === id))
+    .filter((t): t is NonNullable<typeof t> => !!t)
+    .sort((a, b) => porTime[b.id].length - porTime[a.id].length || a.name.localeCompare(b.name));
+
   const mover = (i: number, d: number) => {
     const l = [...opcoes];
     [l[i], l[i + d]] = [l[i + d], l[i]];
@@ -52,6 +76,29 @@ const CandidaturasPanel: React.FC<Props> = ({ ctx, uid, temClube, opcoes, teams,
           <button className="btn-primary" disabled={processando} onClick={onEncerrar}>
             Encerrar janela e resolver
           </button>
+        </div>
+      )}
+
+      {isAdmin && timesComCand.length > 0 && (
+        <div className="esc-card">
+          <div className="esc-h"><div>
+            <h2>Candidaturas por {T.um}</h2>
+            <p>Só você vê os nomes. Os técnicos veem apenas o número de candidaturas em cada card.</p>
+          </div></div>
+          <div className="esc-quem">
+            {timesComCand.map(t => (
+              <div key={t.id} className="esc-quem-l" style={{ '--c': t.color || '#334155' } as React.CSSProperties}>
+                <img src={t.logoUrl} alt="" />
+                <b>{t.name}</b>
+                <span className="n">{porTime[t.id].length}</span>
+                <div className="q">
+                  {porTime[t.id].map(p => (
+                    <span key={p.uid} className="esc-cand"><Av id={p.uid} nome={p.nome} foto={p.foto} />{p.nome} <small>{p.ordem}ª</small></span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

@@ -11,7 +11,7 @@ import SeasonReportModal from '../components/SeasonReportModal';
 import RenewalModal from '../components/RenewalModal';
 import ClubDetailsModal from '../components/ClubDetailsModal';
 import AlertModal, { AlertMessage } from '../components/AlertModal';
-import { teamsCache, nationalTeamsCache, usersCache, globalSettingsCache, seasonCache, escolhaCache } from '../services/cacheService';
+import { teamsCache, nationalTeamsCache, usersCache, globalSettingsCache, seasonCache, escolhaCache, contagemCaches } from '../services/cacheService';
 import { Candidatura, EscolhaState, MAX_OPCOES, encerrarJanelaEResolver, ouvirCandidatura, salvarOpcoes, salvarSobra } from '../services/escolhaService';
 import CandidaturasPanel from '../components/escolha/CandidaturasPanel';
 import EscolhaView from '../components/escolha/EscolhaView';
@@ -117,6 +117,8 @@ const TeamsPage: React.FC = () => {
   );
 
   useEffect(() => escolhaCache.subscribe((e) => setEscolha(e)), []);
+  const [contagem, setContagem] = useState<Record<string, number>>({});
+  useEffect(() => contagemCaches.clubes.subscribe(setContagem), []);
   useEffect(() => {
     if (!userData?.uid) return;
     return ouvirCandidatura('clubes', userData.uid, setMinhaCand);
@@ -815,6 +817,7 @@ const TeamsPage: React.FC = () => {
                     const isAvailable = (podeCandidatar && (idxOpcao >= 0 || minhasOpcoes.length < MAX_OPCOES)) || podeSobra;
                     const hasDeclaredInterest = idxOpcao >= 0 || (podeSobra && minhaSobra === team.id);
                     const isTakenByOther = team.ownerId && !isMyTeam;
+                    const nCand = !team.ownerId && isMarketOpen && !escolhaAtiva ? (contagem[team.id] || 0) : 0;
                     
                     let cardClass = 'team-card';
                     if (isAvailable || hasDeclaredInterest) cardClass += ' available';
@@ -876,6 +879,12 @@ const TeamsPage: React.FC = () => {
                           </div>
                         )}
                         
+                        {nCand > 0 && (
+                          <div style={{ marginBottom: '4px' }}>
+                            <span className="esc-conta" title="Quantos técnicos colocaram este clube entre as opções">{nCand} {nCand === 1 ? 'candidatura' : 'candidaturas'}</span>
+                          </div>
+                        )}
+
                         <div className="team-status-area">
                           {podeCandidatar && idxOpcao >= 0 && (
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>

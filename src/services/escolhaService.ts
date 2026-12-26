@@ -9,7 +9,7 @@
 // então a 2ª e a 3ª opção de cada técnico só ficam públicas quando a rodada começa.
 import { db } from '../firebase';
 import {
-  collection, doc, getDocs, onSnapshot, serverTimestamp, setDoc, writeBatch, WriteBatch,
+  collection, doc, getDocs, increment, onSnapshot, runTransaction, serverTimestamp, setDoc, writeBatch, WriteBatch,
 } from 'firebase/firestore';
 import { gerarDisputa, placarTexto, duracaoMs, Cobranca } from './penaltyEngine';
 
@@ -121,8 +121,33 @@ export function ouvirCandidatura(ctx: ContextoId, uid: string, cb: (c: Candidatu
   return onSnapshot(candRef(ctx, uid), s => cb(s.exists() ? (s.data() as Candidatura) : null), () => cb(null));
 }
 
+// Contagem pública de candidaturas por time (sem nomes): settings/contagem_{ctx} = { times: { teamId: n } }
+export const contagemRef = (ctx: ContextoId) => doc(db, 'settings', `contagem_${ctx}`);
+export type Contagem = Record<string, number>;
+
 export async function salvarOpcoes(ctx: ContextoId, uid: string, opcoes: string[]) {
-  await setDoc(candRef(ctx, uid), { uid, opcoes: opcoes.slice(0, MAX_OPCOES), atualizadoEm: serverTimestamp() }, { merge: true });
+  const novas = opcoes.slice(0, MAX_OPCOES);
+  await runTransaction(db, async (tx) => {
+    const atual = await tx.get(candRef(ctx, uid));
+    const antigas: string[] = atual.exists() ? (atual.data().opcoes || []) : [];
+    const delta: Record<string, ReturnType<typeof increment>> = {};
+    antigas.filter(t => !novas.includes(t)).forEach(t => { delta[t] = increment(-1); });
+    novas.filter(t => !antigas.includes(t)).forEach(t => { delta[t] = increment(1); });
+    tx.set(candRef(ctx, uid), { uid, opcoes: novas, atualizadoEm: serverTimestamp() }, { merge: true });
+    if (Object.keys(delta).length) tx.set(contagemRef(ctx), { times: delta }, { merge: true });
+  });
+}
+
+// o admin recalcula a contagem a partir das candidaturas reais (corrige qualquer desvio)
+export function contarCandidaturas(cands: Record<string, Candidatura>): Contagem {
+  const c: Contagem = {};
+  Object.values(cands).forEach(x => (x.opcoes || []).forEach(t => { c[t] = (c[t] || 0) + 1; }));
+  return c;
+}
+export async function corrigirContagem(ctx: ContextoId, certa: Contagem, publica: Contagem | null) {
+  const ids = new Set([...Object.keys(certa), ...Object.keys(publica || {})]);
+  const difere = [...ids].some(id => (certa[id] || 0) !== (publica?.[id] || 0));
+  if (difere) await setDoc(contagemRef(ctx), { times: certa });
 }
 
 export async function salvarSobra(ctx: ContextoId, uid: string, teamId: string | null) {
@@ -295,6 +320,7 @@ export async function concluirEscolha(ctx: ContextoId, atual: EscolhaState) {
   const cands = await getDocs(colecaoCandidaturas(ctx));
   const batch = writeBatch(db);
   cands.docs.forEach(d => batch.delete(d.ref));
+  batch.delete(contagemRef(ctx));
   batch.set(escolhaRef(ctx), state);
   await batch.commit();
 }

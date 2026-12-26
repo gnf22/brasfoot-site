@@ -152,3 +152,16 @@ export const escolhaCaches = {
   world_cup: criarEscolhaCache('escolha_world_cup'),
 };
 export const escolhaCache = escolhaCaches.clubes;
+
+// Contagem pública de candidaturas por time (só números, sem nomes)
+const criarContagemCache = (docId: string) => new SubscriptionCache<Record<string, number>>((onUpdate) =>
+  onSnapshot(doc(db, 'settings', docId), (s) => {
+    const times = (s.exists() ? s.data().times : null) || {};
+    // incrementos concorrentes podem deixar zeros/negativos: mostra só o que for positivo
+    onUpdate(Object.fromEntries(Object.entries(times).filter(([, n]) => (n as number) > 0)) as Record<string, number>);
+  }));
+export const contagemCaches = {
+  clubes: criarContagemCache('contagem_clubes'),
+  euro_copa: criarContagemCache('contagem_euro_copa'),
+  world_cup: criarContagemCache('contagem_world_cup'),
+};

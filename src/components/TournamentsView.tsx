@@ -4,7 +4,7 @@ import { db } from '../firebase';
 import { isAdminEmail } from '../admin';
 import { useAuth } from '../hooks/useAuth';
 import AlertModal, { AlertMessage } from './AlertModal';
-import { nationalTeamsCache, usersCache, globalSettingsCache, seasonCache, escolhaCaches } from '../services/cacheService';
+import { nationalTeamsCache, usersCache, globalSettingsCache, seasonCache, escolhaCaches, contagemCaches } from '../services/cacheService';
 import {
   CONTEXTOS_ATIVOS, Candidatura, EscolhaState, MAX_OPCOES,
   encerrarJanelaEResolver, ouvirCandidatura, salvarOpcoes, salvarSobra,
@@ -180,11 +180,13 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
   const [escolha, setEscolha] = useState<EscolhaState | null>(null);
   const [minhaCand, setMinhaCand] = useState<Candidatura | null>(null);
   const [temporada, setTemporada] = useState(2026);
+  const [contagem, setContagem] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!usaCand) return;
     const a = escolhaCaches[type].subscribe((e) => setEscolha(e));
     const b = seasonCache.subscribe((s: any) => setTemporada(s?.currentYear ?? 2026));
-    return () => { a(); b(); };
+    const c = contagemCaches[type].subscribe(setContagem);
+    return () => { a(); b(); c(); };
   }, [type, usaCand]);
   useEffect(() => {
     if (!usaCand || !userData?.uid) return;
@@ -525,6 +527,7 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
     const podeCandidatar = usaCand && !team.ownerId && transferWindowOpen && !escolhaAtiva && !hasNationalTeam;
     const podeSobra = usaCand && !team.ownerId && souSobra && !selecoesEmDisputa.has(team.id);
     const naSobra = podeSobra && minhaSobra === team.id;
+    const nCand = usaCand && !team.ownerId && transferWindowOpen && !escolhaAtiva ? (contagem[team.id] || 0) : 0;
     const hasDeclaredInterest = usaCand ? (idxOpcao >= 0 || naSobra) : userData?.declaredInterestTeamId === team.id;
     const hasDeclaredInterestAny = !!userData?.declaredInterestTeamId;
     const isAvailable = usaCand
@@ -629,6 +632,11 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
           )}
 
           {/* Candidaturas (Euro & Copa América) */}
+          {nCand > 0 && (
+            <span className="esc-conta mini" title={`${nCand} ${nCand === 1 ? 'candidatura' : 'candidaturas'}`}>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path></svg>{nCand}
+            </span>
+          )}
           {usaCand && !team.ownerId && (
             idxOpcao >= 0 || naSobra ? (
               <>

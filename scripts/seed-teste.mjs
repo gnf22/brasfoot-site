@@ -137,6 +137,12 @@ async function main() {
     if (!VAZIO && OPCOES_SELECAO[email]) await gravar(`candidaturas_euro_copa/${uid}`, { uid, opcoes: OPCOES_SELECAO[email] });
   }
 
+  if (!VAZIO) {
+    const contar = (o) => { const c = {}; Object.values(o).flat().forEach(t => { c[t] = (c[t] || 0) + 1; }); return c; };
+    await gravar('settings/contagem_clubes', { times: contar(OPCOES) });
+    await gravar('settings/contagem_euro_copa', { times: contar(OPCOES_SELECAO) });
+  }
+
   await gravar('settings/season', { currentYear: 2027, status: 'ongoing' });
   await gravar('settings/global', {
     transferWindowOpen_clubes: true, transferWindowOpen_world_cup: false, transferWindowOpen_euro_copa: true, activeView: 'clubes',
