@@ -135,3 +135,7 @@
   .esc-row .esc-cands,.esc-row .esc-res{grid-column:1 / -1}
   .esc-res{justify-content:flex-start;flex-wrap:wrap}
 }
+
+/* selo compacto nos cards das seleções */
+.esc-mini { background: #0f172a; color: #fff; font-size: .62rem; font-weight: 800; line-height: 1; padding: 4px 6px; border-radius: 6px; white-space: nowrap; letter-spacing: .02em; }
+.esc-mini.disputa { background: #b45309; text-transform: uppercase; font-size: .55rem; }

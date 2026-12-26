@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
-import { db } from '../../firebase';
-import { Candidatura, MAX_OPCOES, TimeBasico, UsuarioBasico, salvarOpcoes } from '../../services/escolhaService';
+import { onSnapshot } from 'firebase/firestore';
+import { CONTEXTOS, Candidatura, ContextoId, MAX_OPCOES, TEXTOS, TimeBasico, UsuarioBasico, colecaoCandidaturas, salvarOpcoes } from '../../services/escolhaService';
 import './escolha.css';
 
 interface Props {
+  ctx: ContextoId;
   uid: string;
   temClube: boolean;
   opcoes: string[];
@@ -17,24 +17,26 @@ interface Props {
 
 const COR_STATUS: Record<string, string> = { Grande: '#3b82f6', Médio: '#10b981', Pequeno: '#64748b' };
 
-const CandidaturasPanel: React.FC<Props> = ({ uid, temClube, opcoes, teams, users, isAdmin, processando, onEncerrar }) => {
+const CandidaturasPanel: React.FC<Props> = ({ ctx, uid, temClube, opcoes, teams, users, isAdmin, processando, onEncerrar }) => {
   const [enviadas, setEnviadas] = useState<Record<string, Candidatura>>({});
+  const T = TEXTOS[ctx];
+  const campo = CONTEXTOS[ctx].campoUser;
 
   // só o admin pode ler as candidaturas dos outros (para saber quem falta)
   useEffect(() => {
     if (!isAdmin) return;
-    return onSnapshot(collection(db, 'candidaturas'), s =>
+    return onSnapshot(colecaoCandidaturas(ctx), s =>
       setEnviadas(Object.fromEntries(s.docs.map(d => [d.id, d.data() as Candidatura]))));
-  }, [isAdmin]);
+  }, [isAdmin, ctx]);
 
   const mover = (i: number, d: number) => {
     const l = [...opcoes];
     [l[i], l[i + d]] = [l[i + d], l[i]];
-    salvarOpcoes(uid, l);
+    salvarOpcoes(ctx, uid, l);
   };
-  const retirar = (i: number) => salvarOpcoes(uid, opcoes.filter((_, k) => k !== i));
+  const retirar = (i: number) => salvarOpcoes(ctx, uid, opcoes.filter((_, k) => k !== i));
 
-  const livres = users.filter(u => !u.teamId);
+  const livres = users.filter(u => !u[campo]);
   const enviaram = livres.filter(u => enviadas[u.id]?.opcoes?.length);
   const faltam = livres.filter(u => !enviadas[u.id]?.opcoes?.length);
 
@@ -44,7 +46,7 @@ const CandidaturasPanel: React.FC<Props> = ({ uid, temClube, opcoes, teams, user
         <div className="esc-admin">
           <b>Admin</b>
           <span>
-            {enviaram.length} de {livres.length} técnicos sem clube já enviaram candidatura.
+            {enviaram.length} de {livres.length} técnicos sem {T.um} já enviaram candidatura.
             {faltam.length > 0 && <> Falta{faltam.length > 1 ? 'm' : ''}: {faltam.map(u => u.name).join(', ')}.</>}
           </span>
           <button className="btn-primary" disabled={processando} onClick={onEncerrar}>
@@ -58,7 +60,7 @@ const CandidaturasPanel: React.FC<Props> = ({ uid, temClube, opcoes, teams, user
           <div className="esc-h">
             <div>
               <h2>Suas candidaturas</h2>
-              <p>Escolha até {MAX_OPCOES} clubes livres, em ordem de preferência. Ninguém vê as suas escolhas até a janela fechar.</p>
+              <p>Escolha até {MAX_OPCOES} {T.livresUns}, em ordem de preferência. Ninguém vê as suas escolhas até a janela fechar.</p>
             </div>
             <div className="esc-cnt"><b>{opcoes.length} de {MAX_OPCOES}</b>opções escolhidas</div>
           </div>
@@ -69,7 +71,7 @@ const CandidaturasPanel: React.FC<Props> = ({ uid, temClube, opcoes, teams, user
                 return (
                   <div key={i} className="esc-slot vazio">
                     <div className="esc-ord"><b>{i + 1}ª</b><small>OPÇÃO</small></div>
-                    <div className="txt">Livre. Clique em <b>Candidatar</b> num clube abaixo para usar como {i + 1}ª opção.</div>
+                    <div className="txt">Livre. Clique em <b>{T.botao}</b> {T.num} abaixo para usar como {i + 1}ª opção.</div>
                   </div>
                 );
               }
@@ -79,6 +81,9 @@ const CandidaturasPanel: React.FC<Props> = ({ uid, temClube, opcoes, teams, user
                   <img src={t.logoUrl} alt="" />
                   <div className="nm">
                     {t.name}
+                    {t.ownerId && t.ownerId !== uid && (
+                      <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#b45309' }}>já tem técnico · esta opção será pulada</div>
+                    )}
                     {t.clubStatus && (
                       <div><span style={{ background: COR_STATUS[t.clubStatus] || '#64748b', color: '#fff', padding: '2px 8px', borderRadius: 10, fontSize: '0.62rem', fontWeight: 700, textTransform: 'uppercase' }}>{t.clubStatus}</span></div>
                     )}
@@ -93,7 +98,7 @@ const CandidaturasPanel: React.FC<Props> = ({ uid, temClube, opcoes, teams, user
             })}
           </div>
           <div className="esc-how">
-            <b>Como é decidido:</b> 1ª opção de todos primeiro <i>→</i> quem for o único candidato leva direto <i>→</i> mais de um disputa pênaltis <i>→</i> quem perder passa para a 2ª opção, depois para a 3ª <i>→</i> quem ficar sem clube escolhe entre as sobras
+            <b>Como é decidido:</b> 1ª opção de todos primeiro <i>→</i> quem for o único candidato leva direto <i>→</i> mais de um disputa pênaltis <i>→</i> quem perder passa para a 2ª opção, depois para a 3ª <i>→</i> quem ficar sem {T.um} escolhe entre as sobras
           </div>
         </div>
       )}

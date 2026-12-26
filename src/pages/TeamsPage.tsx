@@ -119,7 +119,7 @@ const TeamsPage: React.FC = () => {
   useEffect(() => escolhaCache.subscribe((e) => setEscolha(e)), []);
   useEffect(() => {
     if (!userData?.uid) return;
-    return ouvirCandidatura(userData.uid, setMinhaCand);
+    return ouvirCandidatura('clubes', userData.uid, setMinhaCand);
   }, [userData?.uid]);
 
   const handleEncerrarJanela = async () => {
@@ -127,7 +127,7 @@ const TeamsPage: React.FC = () => {
     if (!window.confirm('Encerrar a janela de transferências e começar a escolha dos técnicos?')) return;
     setProcessing(true);
     try {
-      await encerrarJanelaEResolver(teams, allUsers, season.currentYear);
+      await encerrarJanelaEResolver('clubes', teams, allUsers, season.currentYear);
     } catch (e) {
       console.error(e);
       setAlertMsg({ title: 'Erro', message: 'Não foi possível encerrar a janela.', type: 'error' });
@@ -782,9 +782,10 @@ const TeamsPage: React.FC = () => {
       {currentView === 'clubes' ? (
         <div className="divisions-container">
           {escolhaAtiva && escolha ? (
-            <EscolhaView escolha={escolha} teams={teams} users={allUsers} isAdmin={isAdmin} uid={userData.uid} minhaSobra={minhaSobra} />
+            <EscolhaView ctx="clubes" escolha={escolha} teams={teams} users={allUsers} isAdmin={isAdmin} uid={userData.uid} minhaSobra={minhaSobra} />
           ) : isMarketOpen && (
             <CandidaturasPanel
+              ctx="clubes"
               uid={userData.uid}
               temClube={!!userData.teamId}
               opcoes={minhasOpcoes}
@@ -880,14 +881,14 @@ const TeamsPage: React.FC = () => {
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
                               <div className="esc-tag">{idxOpcao + 1}ª opção</div>
                               <button className="btn-secondary" style={{ padding: '6px 16px', fontSize: '0.85rem', marginTop: '4px', borderRadius: '20px' }}
-                                onClick={(e) => { e.stopPropagation(); salvarOpcoes(userData.uid, minhasOpcoes.filter(id => id !== team.id)); }}>
+                                onClick={(e) => { e.stopPropagation(); salvarOpcoes('clubes', userData.uid, minhasOpcoes.filter(id => id !== team.id)); }}>
                                 Retirar candidatura
                               </button>
                             </div>
                           )}
                           {podeCandidatar && idxOpcao < 0 && minhasOpcoes.length < MAX_OPCOES && (
                             <button className="btn-secondary" style={{ padding: '6px 16px', fontSize: '0.85rem', marginTop: '4px', borderRadius: '20px' }}
-                              onClick={(e) => { e.stopPropagation(); salvarOpcoes(userData.uid, [...minhasOpcoes, team.id]); }}>
+                              onClick={(e) => { e.stopPropagation(); salvarOpcoes('clubes', userData.uid, [...minhasOpcoes, team.id]); }}>
                               Candidatar como {minhasOpcoes.length + 1}ª opção
                             </button>
                           )}
@@ -898,13 +899,13 @@ const TeamsPage: React.FC = () => {
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
                               <div className="esc-tag">Sua escolha</div>
                               <button className="btn-secondary" style={{ padding: '6px 16px', fontSize: '0.85rem', marginTop: '4px', borderRadius: '20px' }}
-                                onClick={(e) => { e.stopPropagation(); salvarSobra(userData.uid, null); }}>
+                                onClick={(e) => { e.stopPropagation(); salvarSobra('clubes', userData.uid, null); }}>
                                 Desfazer escolha
                               </button>
                             </div>
                           ) : (
                             <button className="btn-secondary" style={{ padding: '6px 16px', fontSize: '0.85rem', marginTop: '4px', borderRadius: '20px' }}
-                              onClick={(e) => { e.stopPropagation(); salvarSobra(userData.uid, team.id); }}>
+                              onClick={(e) => { e.stopPropagation(); salvarSobra('clubes', userData.uid, team.id); }}>
                               Escolher este clube
                             </button>
                           ))}

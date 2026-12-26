@@ -95,7 +95,7 @@ const PenaltyShootout: React.FC<Props> = ({ disputa, inicio, aoVivo, onClose }) 
               <div className="pk-win">
                 <div className="pk-card">
                   <img src={disputa.teamLogo} alt="" />
-                  <div className="a">NOVO TÉCNICO DO {disputa.teamNome.toUpperCase()}</div>
+                  <div className="a">NOVO TÉCNICO · {disputa.teamNome.toUpperCase()}</div>
                   <div className="b">{vencedor.nome}</div>
                   <div className="c">{teveMorte ? 'Venceu na morte súbita' : 'Venceu nos pênaltis'} · {disputa.placar}</div>
                   {perdedores.length > 0 && disputa.rodada < 4 && (
@@ -134,7 +134,7 @@ const PenaltyShootout: React.FC<Props> = ({ disputa, inicio, aoVivo, onClose }) 
               })}
             </div>
             <div className="pk-rule">
-              <b>Todos batem 5.</b> Quem fizer mais gols fica com o clube; quem não pode mais alcançar o líder sai antes.
+              <b>Todos batem 5.</b> Quem fizer mais gols fica com a vaga de técnico; quem não pode mais alcançar o líder sai antes.
               Empate no topo: cobranças alternadas só entre os empatados, até alguém errar.
             </div>
           </div>

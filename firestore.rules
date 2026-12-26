@@ -1,6 +1,6 @@
 rules_version = '2';
 // Regras usadas pelo Firebase local de teste. Para produção, copie o bloco de
-// "candidaturas" para as regras do projeto no console do Firebase.
+// candidaturas para as regras do projeto no console do Firebase.
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() { return request.auth != null; }
@@ -8,13 +8,15 @@ service cloud.firestore {
       return logado() && request.auth.token.email in ['gnferreira2000@gmail.com', 'admin@teste.local'];
     }
 
-    // candidaturas são secretas: só o próprio técnico e o admin leem
-    match /candidaturas/{uid} {
-      allow read, write: if logado() && (request.auth.uid == uid || admin());
+    function secreta(colecao) { return colecao.matches('candidaturas.*'); }
+
+    // candidaturas (clubes, euro_copa, ...) são secretas: só o próprio técnico e o admin leem
+    match /{colecao}/{uid} {
+      allow read, write: if secreta(colecao) && logado() && (request.auth.uid == uid || admin());
     }
 
     match /{colecao}/{doc=**} {
-      allow read, write: if logado() && colecao != 'candidaturas';
+      allow read, write: if logado() && !secreta(colecao);
     }
   }
 }

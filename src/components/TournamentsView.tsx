@@ -4,7 +4,14 @@ import { db } from '../firebase';
 import { isAdminEmail } from '../admin';
 import { useAuth } from '../hooks/useAuth';
 import AlertModal, { AlertMessage } from './AlertModal';
-import { nationalTeamsCache, usersCache, globalSettingsCache } from '../services/cacheService';
+import { nationalTeamsCache, usersCache, globalSettingsCache, seasonCache, escolhaCaches } from '../services/cacheService';
+import {
+  CONTEXTOS_ATIVOS, Candidatura, EscolhaState, MAX_OPCOES,
+  encerrarJanelaEResolver, ouvirCandidatura, salvarOpcoes, salvarSobra,
+} from '../services/escolhaService';
+import CandidaturasPanel from './escolha/CandidaturasPanel';
+import EscolhaView from './escolha/EscolhaView';
+import './escolha/escolha.css';
 
 export interface NationalTeam {
   id: string;
@@ -167,6 +174,30 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
 
   const isAdmin = isAdminEmail(user?.email);
   const hasNationalTeam = !!userData?.nationalTeamId;
+
+  // Candidaturas + pênaltis (mesmo sistema dos clubes, com processo próprio por torneio)
+  const usaCand = CONTEXTOS_ATIVOS.includes(type);
+  const [escolha, setEscolha] = useState<EscolhaState | null>(null);
+  const [minhaCand, setMinhaCand] = useState<Candidatura | null>(null);
+  const [temporada, setTemporada] = useState(2026);
+  useEffect(() => {
+    if (!usaCand) return;
+    const a = escolhaCaches[type].subscribe((e) => setEscolha(e));
+    const b = seasonCache.subscribe((s: any) => setTemporada(s?.currentYear ?? 2026));
+    return () => { a(); b(); };
+  }, [type, usaCand]);
+  useEffect(() => {
+    if (!usaCand || !userData?.uid) return;
+    return ouvirCandidatura(type, userData.uid, setMinhaCand);
+  }, [type, usaCand, userData?.uid]);
+  const escolhaAtiva = usaCand && !!escolha?.ativa;
+  const minhasOpcoes = minhaCand?.opcoes || [];
+  const minhaSobra = minhaCand?.sobra ?? null;
+  const meuTecnico = userData ? escolha?.tecnicos?.[userData.uid] : undefined;
+  const souSobra = !!(escolhaAtiva && escolha?.sobrasAbertas && meuTecnico && !meuTecnico.clube);
+  const selecoesEmDisputa = new Set(
+    Object.values(escolha?.rodadas || {}).flat().filter(l => l.status === 'pendente' || l.status === 'disputa').map(l => l.teamId)
+  );
 
   // Define Groups based on type
   const worldCupGroups = ['A','B','C','D','E','F','G','H','I','J','K','L']; // 12 groups, 4 each
@@ -333,6 +364,19 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
     setProcessing(false);
   };
 
+  const handleEncerrarJanela = async () => {
+    if (!isAdmin || !usaCand) return;
+    if (!window.confirm('Encerrar a janela das seleções e começar a escolha dos técnicos?')) return;
+    setProcessing(true);
+    try {
+      await encerrarJanelaEResolver(type, selecoesTorneio, allUsers, temporada);
+    } catch (e) {
+      console.error(e);
+      setAlertMsg({ title: 'Erro', message: 'Não foi possível encerrar a janela.', type: 'error' });
+    }
+    setProcessing(false);
+  };
+
   const executeDemitir = async () => {
     if (!userData || !confirmDemitirTeam) return;
     if (!transferWindowOpen) return;
@@ -476,9 +520,22 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
 
     const isMyTeam = team.ownerId === userData?.uid;
     const canInteractWithMarket = transferWindowOpen;
-    const hasDeclaredInterest = userData?.declaredInterestTeamId === team.id;
+    // candidaturas: até 3 opções enquanto a janela está aberta; depois, escolha nas sobras
+    const idxOpcao = usaCand ? minhasOpcoes.indexOf(team.id) : -1;
+    const podeCandidatar = usaCand && !team.ownerId && transferWindowOpen && !escolhaAtiva && !hasNationalTeam;
+    const podeSobra = usaCand && !team.ownerId && souSobra && !selecoesEmDisputa.has(team.id);
+    const naSobra = podeSobra && minhaSobra === team.id;
+    const hasDeclaredInterest = usaCand ? (idxOpcao >= 0 || naSobra) : userData?.declaredInterestTeamId === team.id;
     const hasDeclaredInterestAny = !!userData?.declaredInterestTeamId;
-    const isAvailable = !team.ownerId && !hasNationalTeam && !hasDeclaredInterestAny && canInteractWithMarket;
+    const isAvailable = usaCand
+      ? (podeCandidatar && idxOpcao < 0 && minhasOpcoes.length < MAX_OPCOES) || (podeSobra && !naSobra)
+      : !team.ownerId && !hasNationalTeam && !hasDeclaredInterestAny && canInteractWithMarket;
+    const acaoCandidatura = () => {
+      if (!userData) return;
+      if (idxOpcao >= 0) salvarOpcoes(type, userData.uid, minhasOpcoes.filter(id => id !== team.id));
+      else if (podeSobra) salvarSobra(type, userData.uid, naSobra ? null : team.id);
+      else if (podeCandidatar && minhasOpcoes.length < MAX_OPCOES) salvarOpcoes(type, userData.uid, [...minhasOpcoes, team.id]);
+    };
     const isTakenByOther = team.ownerId && !isMyTeam;
     const interestedList = team.interestedUsers || [];
 
@@ -506,7 +563,7 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
       <div 
         key={team.id} 
         className={cardClass}
-        onClick={() => isAvailable ? handleDeclararInteresse(team) : (hasDeclaredInterest ? handleCancelarInteresse(team) : null)}
+        onClick={() => usaCand ? acaoCandidatura() : isAvailable ? handleDeclararInteresse(team) : (hasDeclaredInterest ? handleCancelarInteresse(team) : null)}
         style={dynamicStyle}
       >
         <div className="tourney-team-left">
@@ -571,8 +628,38 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
             </button>
           )}
 
+          {/* Candidaturas (Euro & Copa América) */}
+          {usaCand && !team.ownerId && (
+            idxOpcao >= 0 || naSobra ? (
+              <>
+                <span className="esc-mini" title={naSobra ? 'Sua escolha nas sobras' : `Sua ${idxOpcao + 1}ª opção`}>{naSobra ? 'Escolha' : `${idxOpcao + 1}ª`}</span>
+                <button className="icon-action-btn btn-cancel" title={naSobra ? 'Desfazer escolha' : 'Retirar candidatura'}
+                  onClick={(e) => { e.stopPropagation(); acaoCandidatura(); }}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5c-1.1 0-2 .9-2 2v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+                </button>
+              </>
+            ) : podeSobra ? (
+              <button className="icon-action-btn btn-approve" title="Escolher esta seleção"
+                onClick={(e) => { e.stopPropagation(); acaoCandidatura(); }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </button>
+            ) : isAvailable ? (
+              <button className="icon-action-btn btn-interest" title={`Candidatar como ${minhasOpcoes.length + 1}ª opção`}
+                onClick={(e) => { e.stopPropagation(); acaoCandidatura(); }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5c-1.1 0-2 .9-2 2v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+              </button>
+            ) : selecoesEmDisputa.has(team.id) ? (
+              <span className="esc-mini disputa" title="Em disputa nesta rodada">disputa</span>
+            ) : (
+              <div title={podeCandidatar ? `Suas ${MAX_OPCOES} opções já foram usadas` : escolhaAtiva ? 'Escolha em andamento' : !transferWindowOpen ? 'Mercado Fechado' : 'Bloqueado'}
+                style={{ display: 'flex', alignItems: 'center', opacity: 0.5, paddingRight: '4px' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              </div>
+            )
+          )}
+
           {/* User actions on available team */}
-          {!team.ownerId && isAvailable && (
+          {!usaCand && !team.ownerId && isAvailable && (
             <button 
               className="icon-action-btn btn-interest" 
               onClick={(e) => { e.stopPropagation(); handleDeclararInteresse(team); }}
@@ -582,7 +669,7 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
             </button>
           )}
 
-          {!team.ownerId && hasDeclaredInterest && (
+          {!usaCand && !team.ownerId && hasDeclaredInterest && (
             <button 
               className="icon-action-btn btn-cancel" 
               onClick={(e) => { e.stopPropagation(); handleCancelarInteresse(team); }}
@@ -592,14 +679,14 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
             </button>
           )}
 
-          {!team.ownerId && !isAvailable && !hasDeclaredInterest && interestedList.length === 0 && (
+          {!usaCand && !team.ownerId && !isAvailable && !hasDeclaredInterest && interestedList.length === 0 && (
             <div title={!transferWindowOpen ? "Mercado Fechado" : "Bloqueado"} style={{ display: 'flex', alignItems: 'center', opacity: 0.5, paddingRight: '4px' }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
             </div>
           )}
 
           {/* Admin / Interested Users Stack */}
-          {!team.ownerId && interestedList.length > 0 && (
+          {!usaCand && !team.ownerId && interestedList.length > 0 && (
             <>
               <div className="avatar-stack">
                 {interestedList.slice(0, 3).map((uid: string) => {
@@ -736,6 +823,10 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
     return !inGroup && t.name.toLowerCase().includes(searchTerm.toLowerCase());
   }).sort((a,b) => a.name.localeCompare(b.name));
 
+  // seleções que entram na escolha: as que estão nos grupos do torneio
+  const idsTorneio = new Set(Object.values(tournamentData).flat());
+  const selecoesTorneio = nationalTeams.filter(t => idsTorneio.has(t.id));
+
   return (
     <div className="tournaments-wrapper">
       {isAdmin && (
@@ -749,6 +840,26 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
       {!transferWindowOpen && (
         <div className="transfer-window-banner">
           ⚠️ <strong>Janela Fechada!</strong> Contratações e demissões suspensas.
+        </div>
+      )}
+
+      {usaCand && userData && (
+        <div style={{ marginBottom: '1.5rem' }}>
+          {escolhaAtiva && escolha ? (
+            <EscolhaView ctx={type} escolha={escolha} teams={selecoesTorneio} users={allUsers} isAdmin={isAdmin} uid={userData.uid} minhaSobra={minhaSobra} />
+          ) : transferWindowOpen && (
+            <CandidaturasPanel
+              ctx={type}
+              uid={userData.uid}
+              temClube={hasNationalTeam}
+              opcoes={minhasOpcoes}
+              teams={selecoesTorneio}
+              users={allUsers}
+              isAdmin={isAdmin}
+              processando={processing}
+              onEncerrar={handleEncerrarJanela}
+            />
+          )}
         </div>
       )}
 

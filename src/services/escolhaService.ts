@@ -1,8 +1,9 @@
 // Escolha dos técnicos por candidaturas (até 3 opções) e disputa de pênaltis.
 //
-// candidaturas/{uid}  privado: só o próprio técnico e o admin leem (regra do Firestore)
-// settings/escolha    público: estado do processo depois que a janela fecha
-// disputas/{id}       público: disputa de pênaltis já sorteada
+// Vale para clubes e para seleções (Euro & Copa América, Copa do Mundo), cada um com o seu processo:
+// candidaturas[_ctx]/{uid}  privado: só o próprio técnico e o admin leem (regra do Firestore)
+// settings/escolha[_ctx]    público: estado do processo depois que a janela fecha
+// disputas/{id}             público: disputa de pênaltis já sorteada
 //
 // Quem conduz é o navegador do admin: só ele lê todas as candidaturas e grava as rodadas,
 // então a 2ª e a 3ª opção de cada técnico só ficam públicas quando a rodada começa.
@@ -15,6 +16,21 @@ import { gerarDisputa, placarTexto, duracaoMs, Cobranca } from './penaltyEngine'
 export const MAX_OPCOES = 3;
 export const RODADA_SOBRAS = 4;
 export const FASE_CONCLUIDA = 5;
+
+export type ContextoId = 'clubes' | 'euro_copa' | 'world_cup';
+interface Contexto {
+  colecaoTimes: 'teams' | 'national_teams';
+  campoUser: 'teamId' | 'nationalTeamId';
+  docEscolha: string;
+  colecaoCand: string;
+  janela: string;
+  contrato: boolean;
+}
+export const CONTEXTOS: Record<ContextoId, Contexto> = {
+  clubes: { colecaoTimes: 'teams', campoUser: 'teamId', docEscolha: 'escolha', colecaoCand: 'candidaturas', janela: 'transferWindowOpen_clubes', contrato: true },
+  euro_copa: { colecaoTimes: 'national_teams', campoUser: 'nationalTeamId', docEscolha: 'escolha_euro_copa', colecaoCand: 'candidaturas_euro_copa', janela: 'transferWindowOpen_euro_copa', contrato: false },
+  world_cup: { colecaoTimes: 'national_teams', campoUser: 'nationalTeamId', docEscolha: 'escolha_world_cup', colecaoCand: 'candidaturas_world_cup', janela: 'transferWindowOpen_world_cup', contrato: false },
+};
 
 export interface Candidatura {
   uid: string;
@@ -92,27 +108,29 @@ export interface UsuarioBasico {
   name: string;
   photoURL?: string;
   teamId?: string | null;
+  nationalTeamId?: string | null;
 }
 
-const escolhaRef = () => doc(db, 'settings', 'escolha');
-const candRef = (uid: string) => doc(db, 'candidaturas', uid);
+const escolhaRef = (ctx: ContextoId) => doc(db, 'settings', CONTEXTOS[ctx].docEscolha);
+const candRef = (ctx: ContextoId, uid: string) => doc(db, CONTEXTOS[ctx].colecaoCand, uid);
+export const colecaoCandidaturas = (ctx: ContextoId) => collection(db, CONTEXTOS[ctx].colecaoCand);
 
 // ---------- técnico ----------
 
-export function ouvirCandidatura(uid: string, cb: (c: Candidatura | null) => void) {
-  return onSnapshot(candRef(uid), s => cb(s.exists() ? (s.data() as Candidatura) : null), () => cb(null));
+export function ouvirCandidatura(ctx: ContextoId, uid: string, cb: (c: Candidatura | null) => void) {
+  return onSnapshot(candRef(ctx, uid), s => cb(s.exists() ? (s.data() as Candidatura) : null), () => cb(null));
 }
 
-export async function salvarOpcoes(uid: string, opcoes: string[]) {
-  await setDoc(candRef(uid), { uid, opcoes: opcoes.slice(0, MAX_OPCOES), atualizadoEm: serverTimestamp() }, { merge: true });
+export async function salvarOpcoes(ctx: ContextoId, uid: string, opcoes: string[]) {
+  await setDoc(candRef(ctx, uid), { uid, opcoes: opcoes.slice(0, MAX_OPCOES), atualizadoEm: serverTimestamp() }, { merge: true });
 }
 
-export async function salvarSobra(uid: string, teamId: string | null) {
-  await setDoc(candRef(uid), { uid, sobra: teamId, atualizadoEm: serverTimestamp() }, { merge: true });
+export async function salvarSobra(ctx: ContextoId, uid: string, teamId: string | null) {
+  await setDoc(candRef(ctx, uid), { uid, sobra: teamId, atualizadoEm: serverTimestamp() }, { merge: true });
 }
 
-export function ouvirEscolha(cb: (e: EscolhaState | null) => void) {
-  return onSnapshot(escolhaRef(), s => cb(s.exists() ? (s.data() as EscolhaState) : null));
+export function ouvirEscolha(ctx: ContextoId, cb: (e: EscolhaState | null) => void) {
+  return onSnapshot(escolhaRef(ctx), s => cb(s.exists() ? (s.data() as EscolhaState) : null));
 }
 
 export function ouvirDisputa(id: string, cb: (d: Disputa | null) => void) {
@@ -121,24 +139,24 @@ export function ouvirDisputa(id: string, cb: (d: Disputa | null) => void) {
 
 // ---------- admin ----------
 
-export async function lerCandidaturas(): Promise<Record<string, Candidatura>> {
-  const snap = await getDocs(collection(db, 'candidaturas'));
+export async function lerCandidaturas(ctx: ContextoId): Promise<Record<string, Candidatura>> {
+  const snap = await getDocs(colecaoCandidaturas(ctx));
   return Object.fromEntries(snap.docs.map(d => [d.id, d.data() as Candidatura]));
 }
 
 const clone = (e: EscolhaState): EscolhaState => JSON.parse(JSON.stringify(e));
 
-function atribuir(batch: WriteBatch, state: EscolhaState, team: TimeBasico, uid: string, users: UsuarioBasico[], temporada: number) {
+function atribuir(ctx: ContextoId, batch: WriteBatch, state: EscolhaState, team: TimeBasico, uid: string, users: UsuarioBasico[], temporada: number) {
+  const cfg = CONTEXTOS[ctx];
   const u = users.find(x => x.id === uid);
-  batch.update(doc(db, 'teams', team.id), {
+  batch.update(doc(db, cfg.colecaoTimes, team.id), {
     ownerId: uid,
     ownerName: u?.name ?? state.tecnicos[uid]?.nome ?? 'Treinador',
     ownerPhoto: u?.photoURL || null,
     interestedUsers: [],
-    contractStartYear: temporada,
-    contractYears: team.defaultContractYears || team.contractYears || 2,
+    ...(cfg.contrato ? { contractStartYear: temporada, contractYears: team.defaultContractYears || team.contractYears || 2 } : {}),
   });
-  batch.update(doc(db, 'users', uid), { teamId: team.id, declaredInterestTeamId: null });
+  batch.update(doc(db, 'users', uid), { [cfg.campoUser]: team.id, declaredInterestTeamId: null });
   if (state.tecnicos[uid]) state.tecnicos[uid].clube = team.id;
 }
 
@@ -153,7 +171,7 @@ export const clubeDisponivel = (t: TimeBasico) => t.isActive !== false && (t.div
 
 // monta a rodada r (1..3 = opção r, 4 = sobras); candidato único leva direto
 async function iniciarRodadaInterna(
-  state: EscolhaState, r: number, cands: Record<string, Candidatura>, teams: TimeBasico[], users: UsuarioBasico[],
+  ctx: ContextoId, state: EscolhaState, r: number, cands: Record<string, Candidatura>, teams: TimeBasico[], users: UsuarioBasico[],
 ) {
   const ocupados = clubesOcupados(state, teams);
   const grupos: Record<string, string[]> = {};
@@ -168,7 +186,7 @@ async function iniciarRodadaInterna(
   const batch = writeBatch(db);
   const linhas: Linha[] = Object.entries(grupos).map(([teamId, candidatos]) => {
     if (candidatos.length === 1) {
-      atribuir(batch, state, teams.find(t => t.id === teamId)!, candidatos[0], users, state.temporada);
+      atribuir(ctx, batch, state, teams.find(t => t.id === teamId)!, candidatos[0], users, state.temporada);
       return { teamId, candidatos, status: 'direto', vencedor: candidatos[0] };
     }
     return { teamId, candidatos, status: 'pendente' };
@@ -176,41 +194,42 @@ async function iniciarRodadaInterna(
   state.fase = r;
   state.rodadas[String(r)] = linhas;
   if (r === RODADA_SOBRAS) state.sobrasAbertas = false;
-  batch.set(escolhaRef(), state);
+  batch.set(escolhaRef(ctx), state);
   await batch.commit();
 }
 
-export async function encerrarJanelaEResolver(teams: TimeBasico[], users: UsuarioBasico[], temporada: number) {
-  const cands = await lerCandidaturas();
+export async function encerrarJanelaEResolver(ctx: ContextoId, teams: TimeBasico[], users: UsuarioBasico[], temporada: number) {
+  const cfg = CONTEXTOS[ctx];
+  const cands = await lerCandidaturas(ctx);
   const tecnicos: Record<string, TecnicoEscolha> = {};
   for (const [uid, c] of Object.entries(cands)) {
     const u = users.find(x => x.id === uid);
-    if (!u || u.teamId || !c.opcoes?.length) continue;
+    if (!u || u[cfg.campoUser] || !c.opcoes?.length) continue;
     tecnicos[uid] = { nome: u.name, foto: u.photoURL || '', clube: null };
   }
-  await setDoc(doc(db, 'settings', 'global'), { transferWindowOpen_clubes: false }, { merge: true });
+  await setDoc(doc(db, 'settings', 'global'), { [cfg.janela]: false }, { merge: true });
   const state: EscolhaState = { ativa: true, temporada, fase: 0, tecnicos, rodadas: {}, disputaAoVivo: null };
-  await iniciarRodadaInterna(state, 1, cands, teams, users);
+  await iniciarRodadaInterna(ctx, state, 1, cands, teams, users);
 }
 
-export async function iniciarProximaRodada(atual: EscolhaState, teams: TimeBasico[], users: UsuarioBasico[]) {
+export async function iniciarProximaRodada(ctx: ContextoId, atual: EscolhaState, teams: TimeBasico[], users: UsuarioBasico[]) {
   const state = clone(atual);
-  const cands = await lerCandidaturas();
-  await iniciarRodadaInterna(state, state.fase + 1, cands, teams, users);
+  const cands = await lerCandidaturas(ctx);
+  await iniciarRodadaInterna(ctx, state, state.fase + 1, cands, teams, users);
 }
 
-export async function abrirSobras(atual: EscolhaState) {
+export async function abrirSobras(ctx: ContextoId, atual: EscolhaState) {
   const state = clone(atual);
   state.fase = RODADA_SOBRAS;
   state.sobrasAbertas = true;
   state.rodadas[String(RODADA_SOBRAS)] = [];
-  await setDoc(escolhaRef(), state);
+  await setDoc(escolhaRef(ctx), state);
 }
 
-export async function resolverSobras(atual: EscolhaState, teams: TimeBasico[], users: UsuarioBasico[]) {
+export async function resolverSobras(ctx: ContextoId, atual: EscolhaState, teams: TimeBasico[], users: UsuarioBasico[]) {
   const state = clone(atual);
-  const cands = await lerCandidaturas();
-  await iniciarRodadaInterna(state, RODADA_SOBRAS, cands, teams, users);
+  const cands = await lerCandidaturas(ctx);
+  await iniciarRodadaInterna(ctx, state, RODADA_SOBRAS, cands, teams, users);
 }
 
 const KITS: [string, string][] = [
@@ -220,7 +239,7 @@ const KITS: [string, string][] = [
 ];
 const NUMEROS = [10, 7, 9, 11, 8, 19, 99, 17, 23, 5];
 
-export async function iniciarDisputa(atual: EscolhaState, teamId: string, teams: TimeBasico[]) {
+export async function iniciarDisputa(ctx: ContextoId, atual: EscolhaState, teamId: string, teams: TimeBasico[]) {
   const state = clone(atual);
   const r = String(state.fase);
   const linha = state.rodadas[r]?.find(l => l.teamId === teamId);
@@ -250,33 +269,33 @@ export async function iniciarDisputa(atual: EscolhaState, teamId: string, teams:
   state.disputaAoVivo = ref.id;
   const batch = writeBatch(db);
   batch.set(ref, { ...disputa, criadaEm: serverTimestamp() });
-  batch.set(escolhaRef(), state);
+  batch.set(escolhaRef(ctx), state);
   await batch.commit();
 }
 
 // depois que a animação termina, o clube vai para o vencedor
-export async function aplicarDisputa(atual: EscolhaState, teamId: string, teams: TimeBasico[], users: UsuarioBasico[]) {
+export async function aplicarDisputa(ctx: ContextoId, atual: EscolhaState, teamId: string, teams: TimeBasico[], users: UsuarioBasico[]) {
   const state = clone(atual);
   const linha = Object.values(state.rodadas).flat().find(l => l.teamId === teamId && l.status === 'disputa');
   const team = teams.find(t => t.id === teamId);
   if (!linha || !team || !linha.vencedor) return;
   const batch = writeBatch(db);
-  atribuir(batch, state, team, linha.vencedor, users, state.temporada);
+  atribuir(ctx, batch, state, team, linha.vencedor, users, state.temporada);
   linha.status = 'decidido';
   if (state.disputaAoVivo === linha.disputaId) state.disputaAoVivo = null;
-  batch.set(escolhaRef(), state);
+  batch.set(escolhaRef(ctx), state);
   await batch.commit();
 }
 
-export async function concluirEscolha(atual: EscolhaState) {
+export async function concluirEscolha(ctx: ContextoId, atual: EscolhaState) {
   const state = clone(atual);
   state.ativa = false;
   state.fase = FASE_CONCLUIDA;
   state.disputaAoVivo = null;
-  const cands = await getDocs(collection(db, 'candidaturas'));
+  const cands = await getDocs(colecaoCandidaturas(ctx));
   const batch = writeBatch(db);
   cands.docs.forEach(d => batch.delete(d.ref));
-  batch.set(escolhaRef(), state);
+  batch.set(escolhaRef(ctx), state);
   await batch.commit();
 }
 
@@ -286,5 +305,18 @@ export const rodadaResolvida = (linhas: Linha[] = []) => linhas.every(l => l.sta
 
 export const semClube = (state: EscolhaState) =>
   Object.entries(state.tecnicos).filter(([, t]) => !t.clube).map(([uid]) => uid);
+
+// contextos com o sistema de candidaturas ligado (a Copa do Mundo segue no modelo antigo)
+export const CONTEXTOS_ATIVOS: ContextoId[] = ['clubes', 'euro_copa'];
+
+const T_CLUBE = {
+  um: 'clube', uns: 'clubes', Uns: 'Clubes', nenhum: 'nenhum clube', escolhidos: 'escolhidos', definidos: 'definidos',
+  umDos: 'um dos clubes livres', doCard: 'do clube', num: 'num clube', livresUns: 'clubes livres', botao: 'Candidatar',
+};
+const T_SELECAO = {
+  um: 'seleção', uns: 'seleções', Uns: 'Seleções', nenhum: 'nenhuma seleção', escolhidos: 'escolhidas', definidos: 'definidas',
+  umDos: 'uma das seleções livres', doCard: 'da seleção', num: 'numa seleção dos grupos', livresUns: 'seleções livres', botao: '+',
+};
+export const TEXTOS: Record<ContextoId, typeof T_CLUBE> = { clubes: T_CLUBE, euro_copa: T_SELECAO, world_cup: T_SELECAO };
 
 export const NOME_RODADA: Record<number, string> = { 1: '1ª opção', 2: '2ª opção', 3: '3ª opção', 4: 'Sobras' };

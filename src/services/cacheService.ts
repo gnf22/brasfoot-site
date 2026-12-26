@@ -1,10 +1,14 @@
 // src/services/cacheService.ts
 import { collection, doc, onSnapshot, Unsubscribe } from 'firebase/firestore';
-import { db } from '../firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth, db } from '../firebase';
 
 type Listener<T> = (data: T) => void;
 
+const todosCaches = new Set<SubscriptionCache<any>>();
+
 class SubscriptionCache<T> {
+  private uidInicio: string | null = null;
   private listeners: Set<Listener<T>> = new Set();
   private cachedData: T | null = null;
   private unsubscribe: Unsubscribe | null = null;
@@ -13,6 +17,24 @@ class SubscriptionCache<T> {
 
   constructor(startSubscription: (onUpdate: (data: T) => void) => Unsubscribe) {
     this.startSubscription = startSubscription;
+    todosCaches.add(this);
+  }
+
+  private ligar() {
+    this.uidInicio = auth.currentUser?.uid ?? null;
+    this.unsubscribe = this.startSubscription((data) => {
+      this.cachedData = data;
+      this.listeners.forEach((l) => l(data));
+    });
+  }
+
+  // As regras exigem login: um listener aberto com outro usuário (ou antes do login)
+  // é cortado pelo Firestore com permission-denied. Religa quando o usuário muda.
+  public aoTrocarUsuario(uid: string) {
+    if (this.unsubscribe && this.uidInicio !== uid) {
+      this.unsubscribe();
+      this.ligar();
+    }
   }
 
   public subscribe(listener: Listener<T>): () => void {
@@ -26,12 +48,7 @@ class SubscriptionCache<T> {
     }
     this.listeners.add(listener);
 
-    if (!this.unsubscribe) {
-      this.unsubscribe = this.startSubscription((data) => {
-        this.cachedData = data;
-        this.listeners.forEach((l) => l(data));
-      });
-    }
+    if (!this.unsubscribe) this.ligar();
 
     return () => {
       this.listeners.delete(listener);
@@ -50,6 +67,10 @@ class SubscriptionCache<T> {
     return this.cachedData;
   }
 }
+
+onAuthStateChanged(auth, (u) => {
+  if (u) todosCaches.forEach((c) => c.aoTrocarUsuario(u.uid));
+});
 
 // 1. Teams Cache (collection 'teams')
 export const teamsCache = new SubscriptionCache<any[]>((onUpdate) => {
@@ -110,14 +131,14 @@ export const seasonCache = new SubscriptionCache<any>((onUpdate) => {
   });
 });
 
-// 7. Escolha dos técnicos (doc 'settings/escolha')
+// 7. Escolha dos técnicos: um doc por contexto ('settings/escolha', 'settings/escolha_euro_copa', ...)
 // se a primeira leitura sair antes do login terminar, tenta de novo
-export const escolhaCache = new SubscriptionCache<any>((onUpdate) => {
+const criarEscolhaCache = (docId: string) => new SubscriptionCache<any>((onUpdate) => {
   let unsub: Unsubscribe = () => {};
   let ativo = true;
   const ligar = () => {
     unsub = onSnapshot(
-      doc(db, 'settings', 'escolha'),
+      doc(db, 'settings', docId),
       (docSnap) => onUpdate(docSnap.exists() ? docSnap.data() : null),
       () => { if (ativo) setTimeout(ligar, 2000); }
     );
@@ -125,3 +146,9 @@ export const escolhaCache = new SubscriptionCache<any>((onUpdate) => {
   ligar();
   return () => { ativo = false; unsub(); };
 });
+export const escolhaCaches = {
+  clubes: criarEscolhaCache('escolha'),
+  euro_copa: criarEscolhaCache('escolha_euro_copa'),
+  world_cup: criarEscolhaCache('escolha_world_cup'),
+};
+export const escolhaCache = escolhaCaches.clubes;

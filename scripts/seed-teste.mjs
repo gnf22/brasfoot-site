@@ -24,6 +24,33 @@ const CLUBES = [
   ['vitoria', 'Vitória', 'Pequeno', '#ff1504', '#000000', W + 'commons/thumb/1/15/Esporte_Clube_Vit%C3%B3ria_%282024%29.svg/960px-Esporte_Clube_Vit%C3%B3ria_%282024%29.svg.png'],
 ];
 
+// seleções da Euro & Copa América: [id, nome, confederação, cor, cor2, código da bandeira, grupo]
+const SELECOES = [
+  ['franca', 'França', 'UEFA', '#1e3a8a', '#ffffff', 'fr', 'EURO_A'],
+  ['alemanha', 'Alemanha', 'UEFA', '#111111', '#dd0000', 'de', 'EURO_A'],
+  ['espanha', 'Espanha', 'UEFA', '#c60b1e', '#ffc400', 'es', 'EURO_A'],
+  ['inglaterra', 'Inglaterra', 'UEFA', '#ffffff', '#ce1124', 'gb-eng', 'EURO_A'],
+  ['italia', 'Itália', 'UEFA', '#0b5fa5', '#ffffff', 'it', 'EURO_B'],
+  ['portugal', 'Portugal', 'UEFA', '#c8102e', '#046a38', 'pt', 'EURO_B'],
+  ['holanda', 'Holanda', 'UEFA', '#f36c21', '#21468b', 'nl', 'EURO_B'],
+  ['belgica', 'Bélgica', 'UEFA', '#c8102e', '#111111', 'be', 'EURO_B'],
+  ['brasil', 'Brasil', 'CONMEBOL', '#f7d117', '#009c3b', 'br', 'CA_A'],
+  ['argentina', 'Argentina', 'CONMEBOL', '#74acdf', '#ffffff', 'ar', 'CA_A'],
+  ['uruguai', 'Uruguai', 'CONMEBOL', '#5aa9e6', '#ffffff', 'uy', 'CA_B'],
+  ['colombia', 'Colômbia', 'CONMEBOL', '#fcd116', '#003893', 'co', 'CA_B'],
+];
+// quem já comanda uma seleção
+const DONOS_SELECAO = { 'admin@teste.local': 'inglaterra', 'golf@teste.local': 'franca' };
+// candidaturas de exemplo: Brasil disputado por 3; França já tem dono (a 2ª opção do Alfa é pulada)
+const OPCOES_SELECAO = {
+  'alfa@teste.local': ['brasil', 'franca', 'argentina'],
+  'bravo@teste.local': ['brasil', 'espanha'],
+  'charlie@teste.local': ['argentina', 'brasil'],
+  'delta@teste.local': ['espanha', 'italia', 'portugal'],
+  'eco@teste.local': ['portugal'],
+  'fox@teste.local': ['brasil', 'alemanha'],
+};
+
 // [email, nome, clube atual]
 const CONTAS = [
   ['admin@teste.local', 'Admin Teste', 'vitoria'],
@@ -91,18 +118,31 @@ async function main() {
     });
   }
 
+  const donosSel = Object.fromEntries(Object.entries(DONOS_SELECAO).map(([email, sel]) => [sel, { uid: uids[email], nome: CONTAS.find(c => c[0] === email)[1] }]));
+  const grupos = {};
+  for (const [id, name, confederation, color, secondaryColor, bandeira, grupo] of SELECOES) {
+    const dono = donosSel[id];
+    await gravar(`national_teams/${id}`, {
+      name, confederation, color, secondaryColor, logoUrl: `https://flagcdn.com/w160/${bandeira}.png`, isActive: true,
+      ownerId: dono?.uid ?? null, ownerName: dono?.nome ?? null, ownerPhoto: null, interestedUsers: [],
+    });
+    (grupos[grupo] ||= []).push(id);
+  }
+  await gravar('tournaments/euro_copa', grupos);
+
   for (const [email, nome, clube] of CONTAS) {
     const uid = uids[email];
-    await gravar(`users/${uid}`, { uid, name: nome, email, photoURL: '', teamId: clube, prestige: 100 });
+    await gravar(`users/${uid}`, { uid, name: nome, email, photoURL: '', teamId: clube, nationalTeamId: DONOS_SELECAO[email] ?? null, prestige: 100 });
     if (!VAZIO && OPCOES[email]) await gravar(`candidaturas/${uid}`, { uid, opcoes: OPCOES[email] });
+    if (!VAZIO && OPCOES_SELECAO[email]) await gravar(`candidaturas_euro_copa/${uid}`, { uid, opcoes: OPCOES_SELECAO[email] });
   }
 
   await gravar('settings/season', { currentYear: 2027, status: 'ongoing' });
   await gravar('settings/global', {
-    transferWindowOpen_clubes: true, transferWindowOpen_world_cup: false, transferWindowOpen_euro_copa: false, activeView: 'clubes',
+    transferWindowOpen_clubes: true, transferWindowOpen_world_cup: false, transferWindowOpen_euro_copa: true, activeView: 'clubes',
   });
 
-  console.log(`Pronto: ${CLUBES.length} clubes e ${CONTAS.length} contas de teste${VAZIO ? '' : ', com candidaturas de exemplo'}.`);
+  console.log(`Pronto: ${CLUBES.length} clubes, ${SELECOES.length} seleções e ${CONTAS.length} contas de teste${VAZIO ? '' : ', com candidaturas de exemplo'}.`);
   console.log('Abra http://localhost:3001/brasfoot-site/ e escolha um técnico em "Modo teste".');
 }
 

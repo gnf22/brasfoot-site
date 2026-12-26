@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { onSnapshot } from 'firebase/firestore';
 import {
-  Candidatura, Disputa, EscolhaState, Linha, NOME_RODADA, RODADA_SOBRAS, TimeBasico, UsuarioBasico,
+  Candidatura, ContextoId, Disputa, TEXTOS, colecaoCandidaturas, EscolhaState, Linha, NOME_RODADA, RODADA_SOBRAS, TimeBasico, UsuarioBasico,
   abrirSobras, aplicarDisputa, clubeDisponivel, concluirEscolha, iniciarDisputa, iniciarProximaRodada,
   ouvirDisputa, resolverSobras, rodadaResolvida, semClube, MAX_OPCOES,
 } from '../../services/escolhaService';
@@ -11,6 +10,7 @@ import Av from './Av';
 import './escolha.css';
 
 interface Props {
+  ctx: ContextoId;
   escolha: EscolhaState;
   teams: (TimeBasico & { clubStatus?: string })[];
   users: UsuarioBasico[];
@@ -19,13 +19,14 @@ interface Props {
   minhaSobra: string | null;
 }
 
-const EscolhaView: React.FC<Props> = ({ escolha, teams, users, isAdmin, uid, minhaSobra }) => {
+const EscolhaView: React.FC<Props> = ({ ctx, escolha, teams, users, isAdmin, uid, minhaSobra }) => {
   const [agora, setAgora] = useState(Date.now());
   const [ocupado, setOcupado] = useState(false);
   const [ver, setVer] = useState<{ id: string; replay: boolean; inicio?: number } | null>(null);
   const [disputa, setDisputa] = useState<Disputa | null>(null);
   const [cands, setCands] = useState<Record<string, Candidatura>>({});
   const aplicando = useRef(new Set<string>());
+  const T = TEXTOS[ctx];
 
   useEffect(() => { const i = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(i); }, []);
 
@@ -37,9 +38,9 @@ const EscolhaView: React.FC<Props> = ({ escolha, teams, users, isAdmin, uid, min
   // o admin acompanha quem já escolheu nas sobras
   useEffect(() => {
     if (!isAdmin || !escolha.sobrasAbertas) return;
-    return onSnapshot(collection(db, 'candidaturas'), s =>
+    return onSnapshot(colecaoCandidaturas(ctx), s =>
       setCands(Object.fromEntries(s.docs.map(d => [d.id, d.data() as Candidatura]))));
-  }, [isAdmin, escolha.sobrasAbertas]);
+  }, [isAdmin, escolha.sobrasAbertas, ctx]);
 
   const executar = async (fn: () => Promise<unknown>) => {
     setOcupado(true);
@@ -53,10 +54,10 @@ const EscolhaView: React.FC<Props> = ({ escolha, teams, users, isAdmin, uid, min
     Object.values(escolha.rodadas).flat().forEach(l => {
       if (l.status === 'disputa' && l.revelarEm && agora >= l.revelarEm && !aplicando.current.has(l.teamId)) {
         aplicando.current.add(l.teamId);
-        aplicarDisputa(escolha, l.teamId, teams, users).catch(console.error);
+        aplicarDisputa(ctx, escolha, l.teamId, teams, users).catch(console.error);
       }
     });
-  }, [agora, escolha, isAdmin, teams, users]);
+  }, [agora, escolha, isAdmin, teams, users, ctx]);
 
   const time = (id: string) => teams.find(t => t.id === id);
   const tec = (id: string) => escolha.tecnicos[id] ?? { nome: users.find(u => u.id === id)?.name ?? '—', foto: '', clube: null };
@@ -71,7 +72,7 @@ const EscolhaView: React.FC<Props> = ({ escolha, teams, users, isAdmin, uid, min
     if (l.status === 'pendente') {
       return isAdmin
         ? <><span className="esc-wait">{l.candidatos.length} candidatos</span>
-            <button className="btn-primary" disabled={ocupado || !!escolha.disputaAoVivo} onClick={() => executar(() => iniciarDisputa(escolha, l.teamId, teams))}>Iniciar pênaltis</button></>
+            <button className="btn-primary" disabled={ocupado || !!escolha.disputaAoVivo} onClick={() => executar(() => iniciarDisputa(ctx, escolha, l.teamId, teams))}>Iniciar pênaltis</button></>
         : <span className="esc-wait">Pênaltis em breve · {l.candidatos.length} candidatos</span>;
     }
     if (l.status === 'disputa' && !revelado(l)) {
@@ -90,8 +91,8 @@ const EscolhaView: React.FC<Props> = ({ escolha, teams, users, isAdmin, uid, min
     const estado = n < fase || (n === fase && resolvida) ? 'feito' : n === fase ? 'agora' : '';
     const desc = !linhas ? 'se necessário'
       : n === fase && escolha.sobrasAbertas ? 'escolhendo'
-      : linhas.length === 0 ? 'nenhum clube'
-      : `${linhas.filter(revelado).length} de ${linhas.length} clubes definidos`;
+      : linhas.length === 0 ? T.nenhum
+      : `${linhas.filter(revelado).length} de ${linhas.length} ${T.uns} ${T.definidos}`;
     return { n, estado, desc };
   });
 
@@ -101,10 +102,10 @@ const EscolhaView: React.FC<Props> = ({ escolha, teams, users, isAdmin, uid, min
   const proximaEtapa = () => {
     if (!resolvida) return null;
     if (restantes.length === 0 || (fase === RODADA_SOBRAS && !escolha.sobrasAbertas)) {
-      return { texto: restantes.length === 0 ? 'Todos os técnicos têm clube.' : `${restantes.length} técnico(s) ficaram sem clube.`, botao: 'Concluir escolha', fn: () => concluirEscolha(escolha) };
+      return { texto: restantes.length === 0 ? `Todos os técnicos têm ${T.um}.` : `${restantes.length} técnico(s) ficaram sem ${T.um}.`, botao: 'Concluir escolha', fn: () => concluirEscolha(ctx, escolha) };
     }
-    if (fase < MAX_OPCOES) return { texto: null, botao: `Iniciar rodada ${fase + 1}`, fn: () => iniciarProximaRodada(escolha, teams, users) };
-    return { texto: null, botao: 'Abrir sobras', fn: () => abrirSobras(escolha) };
+    if (fase < MAX_OPCOES) return { texto: null, botao: `Iniciar rodada ${fase + 1}`, fn: () => iniciarProximaRodada(ctx, escolha, teams, users) };
+    return { texto: null, botao: 'Abrir sobras', fn: () => abrirSobras(ctx, escolha) };
   };
   const prox = proximaEtapa();
   const nomes = (ids: string[]) => ids.map(id => tec(id).nome).join(', ');
@@ -128,17 +129,17 @@ const EscolhaView: React.FC<Props> = ({ escolha, teams, users, isAdmin, uid, min
             const n = Number(r);
             return (
               <div key={r} className="esc-round">
-                <div className="esc-rh"><h3>{n <= 3 ? `Rodada ${n}` : 'Sobras'}</h3><span>{n <= 3 ? `clubes escolhidos como ${n}ª opção` : 'clubes que sobraram livres'}</span></div>
+                <div className="esc-rh"><h3>{n <= 3 ? `Rodada ${n}` : 'Sobras'}</h3><span>{n <= 3 ? `${T.uns} ${T.escolhidos} como ${n}ª opção` : `${T.uns} que sobraram livres`}</span></div>
                 {n === RODADA_SOBRAS && escolha.sobrasAbertas ? (
                   <div className="esc-pend">
-                    <span><b>{nomes(restantes)}</b> {restantes.length > 1 ? 'escolhem' : 'escolhe'} agora um dos clubes livres, no botão do card do clube.
+                    <span><b>{nomes(restantes)}</b> {restantes.length > 1 ? 'escolhem' : 'escolhe'} agora {T.umDos}, no botão do card {T.doCard}.
                       {souRestante && <> Sua escolha: <b>{minhaSobra ? time(minhaSobra)?.name : 'nenhuma ainda'}</b>.</>}
                       {isAdmin && <> {restantes.filter(u => cands[u]?.sobra).length} de {restantes.length} já escolheram.</>}
                     </span>
-                    {isAdmin && <button className="btn-primary" disabled={ocupado} onClick={() => executar(() => resolverSobras(escolha, teams, users))}>Resolver sobras</button>}
+                    {isAdmin && <button className="btn-primary" disabled={ocupado} onClick={() => executar(() => resolverSobras(ctx, escolha, teams, users))}>Resolver sobras</button>}
                   </div>
                 ) : linhas.length === 0 ? (
-                  <div className="esc-pend">Nenhum clube nesta rodada: as opções dos técnicos restantes já tinham dono.</div>
+                  <div className="esc-pend">{T.nenhum.replace(/^n/, 'N')} nesta rodada: as opções dos técnicos restantes já tinham dono.</div>
                 ) : linhas.map(l => {
                   const t = time(l.teamId);
                   const rev = revelado(l);
@@ -163,7 +164,7 @@ const EscolhaView: React.FC<Props> = ({ escolha, teams, users, isAdmin, uid, min
             <div className="esc-round">
               <div className="esc-pend">
                 <span>
-                  {prox.texto ?? <>{restantes.length > 0 ? <><b>{nomes(restantes)}</b> {restantes.length > 1 ? 'seguem' : 'segue'} sem clube.</> : null}</>}
+                  {prox.texto ?? <>{restantes.length > 0 ? <><b>{nomes(restantes)}</b> {restantes.length > 1 ? 'seguem' : 'segue'} sem {T.um}.</> : null}</>}
                   {!isAdmin && ' Aguardando o admin.'}
                 </span>
                 {isAdmin && <button className="btn-primary" disabled={ocupado} onClick={() => executar(prox.fn)}>{prox.botao}</button>}
@@ -173,7 +174,7 @@ const EscolhaView: React.FC<Props> = ({ escolha, teams, users, isAdmin, uid, min
         </div>
 
         <div className="esc-card esc-aside">
-          <h4>CLUBES DA JANELA</h4>
+          <h4>{T.uns.toUpperCase()} DA JANELA</h4>
           {clubesJanela.map(t => {
             const dono = Object.entries(escolha.tecnicos).find(([, x]) => x.clube === t.id);
             const linhaViva = emDisputa.has(t.id);

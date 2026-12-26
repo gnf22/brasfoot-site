@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '../../firebase';
-import { escolhaCache } from '../../services/cacheService';
-import { Disputa, ouvirDisputa } from '../../services/escolhaService';
+import { escolhaCaches } from '../../services/cacheService';
+import { CONTEXTOS_ATIVOS, ContextoId, Disputa, ouvirDisputa } from '../../services/escolhaService';
 import PenaltyShootout from './PenaltyShootout';
 
 // Abre a disputa para todos os técnicos logados assim que o admin dá o apito.
@@ -10,7 +10,7 @@ const MARGEM_MS = 20000;
 
 const PenaltyLive: React.FC = () => {
   const [user, setUser] = useState<User | null>(auth.currentUser);
-  const [aoVivo, setAoVivo] = useState<string | null>(null);
+  const [vivas, setVivas] = useState<Partial<Record<ContextoId, string | null>>>({});
   const [disputa, setDisputa] = useState<Disputa | null>(null);
   const [fechadas, setFechadas] = useState<string[]>([]);
 
@@ -18,8 +18,13 @@ const PenaltyLive: React.FC = () => {
 
   useEffect(() => {
     if (!user) return;
-    return escolhaCache.subscribe(e => setAoVivo(e?.ativa ? e.disputaAoVivo ?? null : null));
+    // clubes e seleções têm cada um o seu processo; qualquer um pode ter uma disputa no ar
+    const subs = CONTEXTOS_ATIVOS.map(ctx => escolhaCaches[ctx].subscribe(e =>
+      setVivas(v => ({ ...v, [ctx]: e?.ativa ? e.disputaAoVivo ?? null : null }))));
+    return () => subs.forEach(u => u());
   }, [user]);
+
+  const aoVivo = CONTEXTOS_ATIVOS.map(c => vivas[c]).find(Boolean) ?? null;
 
   useEffect(() => {
     // a disputa continua na tela depois que o admin entrega o clube (até o técnico fechar)
