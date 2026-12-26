@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { collection, addDoc, updateDoc, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isAdminEmail } from '../admin';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import AlertModal, { AlertMessage } from '../components/AlertModal';
@@ -65,7 +66,7 @@ const NationalTeamsPage: React.FC = () => {
   const [processing, setProcessing] = useState(false);
   const [pendingAssumir, setPendingAssumir] = useState<string | null>(null);
 
-  const isAdmin = user?.email === 'gnferreira2000@gmail.com';
+  const isAdmin = isAdminEmail(user?.email);
 
   useEffect(() => {
     if (!loading) {

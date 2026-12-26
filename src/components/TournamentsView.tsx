@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { updateDoc, doc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isAdminEmail } from '../admin';
 import { useAuth } from '../hooks/useAuth';
 import AlertModal, { AlertMessage } from './AlertModal';
 import { nationalTeamsCache, usersCache, globalSettingsCache } from '../services/cacheService';
@@ -164,7 +165,7 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
   const [pendingAssumir, setPendingAssumir] = useState<string | null>(null);
   const [confirmDemitirTeam, setConfirmDemitirTeam] = useState<NationalTeam | null>(null);
 
-  const isAdmin = user?.email === 'gnferreira2000@gmail.com';
+  const isAdmin = isAdminEmail(user?.email);
   const hasNationalTeam = !!userData?.nationalTeamId;
 
   // Define Groups based on type

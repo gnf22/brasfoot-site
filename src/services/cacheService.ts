@@ -109,3 +109,19 @@ export const seasonCache = new SubscriptionCache<any>((onUpdate) => {
     }
   });
 });
+
+// 7. Escolha dos técnicos (doc 'settings/escolha')
+// se a primeira leitura sair antes do login terminar, tenta de novo
+export const escolhaCache = new SubscriptionCache<any>((onUpdate) => {
+  let unsub: Unsubscribe = () => {};
+  let ativo = true;
+  const ligar = () => {
+    unsub = onSnapshot(
+      doc(db, 'settings', 'escolha'),
+      (docSnap) => onUpdate(docSnap.exists() ? docSnap.data() : null),
+      () => { if (ativo) setTimeout(ligar, 2000); }
+    );
+  };
+  ligar();
+  return () => { ativo = false; unsub(); };
+});

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { doc, onSnapshot, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isAdminEmail } from '../admin';
 import { useAuth } from '../hooks/useAuth';
 
 export interface DiceParticipant {
@@ -32,7 +33,7 @@ const DiceRollModal: React.FC = () => {
   const [assigningWinner, setAssigningWinner] = useState(false);
   const [animDice, setAnimDice] = useState<{ [key: string]: { d1: number, d2: number } }>({});
 
-  const isAdmin = user?.email === 'gnferreira2000@gmail.com';
+  const isAdmin = isAdminEmail(user?.email);
 
   useEffect(() => {
     const diceEventRef = doc(db, 'settings', 'dice_event');

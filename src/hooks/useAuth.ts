@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { auth, provider, db } from '../firebase';
-import { signInWithPopup, signOut, onAuthStateChanged, User } from 'firebase/auth';
+import { signInWithPopup, signInWithEmailAndPassword, signOut, onAuthStateChanged, User } from 'firebase/auth';
+import { SENHA_TESTE } from '../testeContas';
 import { checkAndAddUser, UserData } from '../services/userService';
 import { doc, onSnapshot } from 'firebase/firestore';
 
@@ -46,6 +47,11 @@ export const useAuth = () => {
     }
   };
 
+  // só no modo de teste (Firebase local)
+  const loginTeste = async (email: string) => {
+    await signInWithEmailAndPassword(auth, email, SENHA_TESTE);
+  };
+
   const logout = async () => {
     try {
       await signOut(auth);
@@ -57,5 +63,5 @@ export const useAuth = () => {
   // refreshUserData não é mais necessário pois o onSnapshot atualiza instantaneamente
   const refreshUserData = async () => {};
 
-  return { user, userData, loading, loginWithGoogle, logout, refreshUserData };
+  return { user, userData, loading, loginWithGoogle, loginTeste, logout, refreshUserData };
 };

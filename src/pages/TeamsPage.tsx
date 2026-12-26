@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { collection, addDoc, updateDoc, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isAdminEmail } from '../admin';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import TournamentsView from '../components/TournamentsView';
@@ -10,7 +11,10 @@ import SeasonReportModal from '../components/SeasonReportModal';
 import RenewalModal from '../components/RenewalModal';
 import ClubDetailsModal from '../components/ClubDetailsModal';
 import AlertModal, { AlertMessage } from '../components/AlertModal';
-import { teamsCache, nationalTeamsCache, usersCache, globalSettingsCache, seasonCache } from '../services/cacheService';
+import { teamsCache, nationalTeamsCache, usersCache, globalSettingsCache, seasonCache, escolhaCache } from '../services/cacheService';
+import { Candidatura, EscolhaState, MAX_OPCOES, encerrarJanelaEResolver, ouvirCandidatura, salvarOpcoes, salvarSobra } from '../services/escolhaService';
+import CandidaturasPanel from '../components/escolha/CandidaturasPanel';
+import EscolhaView from '../components/escolha/EscolhaView';
 
 interface Team {
   id: string;
@@ -94,11 +98,42 @@ const TeamsPage: React.FC = () => {
 
   // Global Settings state
   const [processing, setProcessing] = useState(false);
-  const [pendingAssumir, setPendingAssumir] = useState<string | null>(null);
+  const [pendingAssumir] = useState<string | null>(null);
   const [transferWindows, setTransferWindows] = useState<Record<string, boolean>>({});
 
-  const isAdmin = user?.email === 'gnferreira2000@gmail.com';
+  const isAdmin = isAdminEmail(user?.email);
   const isMarketOpen = transferWindows[currentView] ?? true;
+
+  // Escolha de técnicos por candidaturas
+  const [escolha, setEscolha] = useState<EscolhaState | null>(null);
+  const [minhaCand, setMinhaCand] = useState<Candidatura | null>(null);
+  const escolhaAtiva = !!escolha?.ativa;
+  const minhasOpcoes = minhaCand?.opcoes || [];
+  const minhaSobra = minhaCand?.sobra ?? null;
+  const meuTecnico = userData ? escolha?.tecnicos?.[userData.uid] : undefined;
+  const souSobra = !!(escolhaAtiva && escolha?.sobrasAbertas && meuTecnico && !meuTecnico.clube);
+  const clubesEmDisputa = new Set(
+    Object.values(escolha?.rodadas || {}).flat().filter(l => l.status === 'pendente' || l.status === 'disputa').map(l => l.teamId)
+  );
+
+  useEffect(() => escolhaCache.subscribe((e) => setEscolha(e)), []);
+  useEffect(() => {
+    if (!userData?.uid) return;
+    return ouvirCandidatura(userData.uid, setMinhaCand);
+  }, [userData?.uid]);
+
+  const handleEncerrarJanela = async () => {
+    if (!isAdmin) return;
+    if (!window.confirm('Encerrar a janela de transferências e começar a escolha dos técnicos?')) return;
+    setProcessing(true);
+    try {
+      await encerrarJanelaEResolver(teams, allUsers, season.currentYear);
+    } catch (e) {
+      console.error(e);
+      setAlertMsg({ title: 'Erro', message: 'Não foi possível encerrar a janela.', type: 'error' });
+    }
+    setProcessing(false);
+  };
 
   const getDivision = (team: Team): 'A' | 'B' | 'NONE' => {
     if (team.division) return team.division;
@@ -358,166 +393,6 @@ const TeamsPage: React.FC = () => {
       const userRef = doc(db, 'users', team.ownerId);
       await updateDoc(teamRef, { ownerId: null, ownerName: null, ownerPhoto: null });
       await updateDoc(userRef, { [userField]: null });
-    } catch (error) {
-      console.error(error);
-    }
-    setProcessing(false);
-  };
-
-  const handleDeclararInteresse = async (team: Team) => {
-    if (processing || !userData) return;
-    if (team.ownerId || !isMarketOpen) return;
-    
-    if (userData.teamId) {
-      setAlertMsg({ title: 'Atenção', message: 'Você precisa se demitir do seu clube atual antes de declarar interesse em outro.', type: 'warning' });
-      return;
-    }
-
-    // Check if user already declared interest in another team
-    if (userData.declaredInterestTeamId && userData.declaredInterestTeamId !== team.id) {
-      setAlertMsg({ title: 'Atenção', message: 'Você já declarou interesse em outro time. Cancele o interesse anterior primeiro.', type: 'warning' });
-      return;
-    }
-
-    try {
-      setPendingAssumir(team.id);
-      const coll = currentView === 'clubes' ? 'teams' : 'national_teams';
-      const teamRef = doc(db, coll, team.id);
-      const userRef = doc(db, 'users', userData.uid);
-
-      // Using transaction or just sequential updates. ArrayUnion would be best but requires import.
-      // We'll just fetch latest team or use array spread if we had it, but since we are just adding an ID, let's just append locally and update.
-      const currentInterested = team.interestedUsers || [];
-      if (!currentInterested.includes(userData.uid)) {
-        await updateDoc(teamRef, { interestedUsers: [...currentInterested, userData.uid] });
-      }
-      await updateDoc(userRef, { declaredInterestTeamId: team.id });
-      setPendingAssumir(null);
-    } catch (error: any) {
-      console.error(error);
-      setAlertMsg({ title: 'Erro', message: 'Erro ao declarar interesse.', type: 'error' });
-      setPendingAssumir(null);
-    }
-  };
-
-  const handleCancelarInteresse = async (team: Team) => {
-    if (processing || !userData) return;
-    try {
-      setPendingAssumir(team.id);
-      const coll = currentView === 'clubes' ? 'teams' : 'national_teams';
-      const teamRef = doc(db, coll, team.id);
-      const userRef = doc(db, 'users', userData.uid);
-
-      const currentInterested = team.interestedUsers || [];
-      const updatedInterested = currentInterested.filter(id => id !== userData.uid);
-      
-      await updateDoc(teamRef, { interestedUsers: updatedInterested });
-      await updateDoc(userRef, { declaredInterestTeamId: null });
-      setPendingAssumir(null);
-    } catch (error) {
-      console.error(error);
-      setPendingAssumir(null);
-    }
-  };
-
-  const handleAdminAddInterest = async (team: Team, userId: string) => {
-    if (!isAdmin) return;
-    setProcessing(true);
-    try {
-      const coll = currentView === 'clubes' ? 'teams' : 'national_teams';
-      const teamRef = doc(db, coll, team.id);
-      const userRef = doc(db, 'users', userId);
-
-      const userObj = allUsers.find(u => u.id === userId);
-      if (userObj?.declaredInterestTeamId && userObj.declaredInterestTeamId !== team.id) {
-        const oldTeamRef = doc(db, coll, userObj.declaredInterestTeamId);
-        const oldTeam = currentView === 'clubes' ? teams.find(t => t.id === userObj.declaredInterestTeamId) : nationalTeams.find(t => t.id === userObj.declaredInterestTeamId);
-        if (oldTeam) {
-          const oldList = oldTeam.interestedUsers || [];
-          await updateDoc(oldTeamRef, { interestedUsers: oldList.filter(id => id !== userId) });
-        }
-      }
-
-      const currentInterested = team.interestedUsers || [];
-      if (!currentInterested.includes(userId)) {
-        await updateDoc(teamRef, { interestedUsers: [...currentInterested, userId] });
-      }
-      await updateDoc(userRef, { declaredInterestTeamId: team.id });
-    } catch (error) {
-      console.error(error);
-      setAlertMsg({ title: 'Erro', message: 'Erro ao adicionar interesse.', type: 'error' });
-    }
-    setProcessing(false);
-  };
-
-  const handleAprovarUnico = async (team: Team) => {
-    if (!isAdmin || !team.interestedUsers || team.interestedUsers.length !== 1) return;
-    
-    setProcessing(true);
-    try {
-      const coll = currentView === 'clubes' ? 'teams' : 'national_teams';
-      const userField = currentView === 'clubes' ? 'teamId' : 'nationalTeamId';
-      const teamRef = doc(db, coll, team.id);
-      
-      const winnerId = team.interestedUsers[0];
-      const winnerUserObj = allUsers.find(u => u.id === winnerId);
-      if (!winnerUserObj) {
-        setProcessing(false);
-        return;
-      }
-      
-      const userRef = doc(db, 'users', winnerId);
-
-      await Promise.all([
-        updateDoc(teamRef, {
-            ownerId: winnerId,
-            ownerName: winnerUserObj.name,
-            ownerPhoto: winnerUserObj.photoURL || null,
-            interestedUsers: [],
-            contractStartYear: season.currentYear,
-            contractYears: team.defaultContractYears || team.contractYears || 2
-        }),
-        updateDoc(userRef, { 
-          [userField]: team.id,
-          declaredInterestTeamId: null
-        })
-      ]);
-    } catch (error: any) {
-      console.error(error);
-      setAlertMsg({ title: 'Erro', message: 'Erro ao aprovar treinador.', type: 'error' });
-    }
-    setProcessing(false);
-  };
-
-  const handleIniciarSorteio = async (team: Team) => {
-    if (!isAdmin || !team.interestedUsers || team.interestedUsers.length < 2) return;
-    setProcessing(true);
-    try {
-      const participants = team.interestedUsers.map(uid => {
-        const u = allUsers.find(user => user.id === uid);
-        return {
-          uid,
-          name: u?.name || 'Desconhecido',
-          photoURL: u?.photoURL || '',
-          dice1: null,
-          dice2: null,
-          total: null,
-          eliminated: false
-        };
-      });
-
-      const diceEventRef = doc(db, 'settings', 'dice_event');
-      await setDoc(diceEventRef, {
-        active: true,
-        teamId: team.id,
-        teamName: team.name,
-        teamLogoUrl: team.logoUrl,
-        participants,
-        status: 'waiting',
-        winner: null,
-        round: 1,
-        collectionType: currentView === 'clubes' ? 'teams' : 'national_teams'
-      });
     } catch (error) {
       console.error(error);
     }
@@ -906,6 +781,20 @@ const TeamsPage: React.FC = () => {
 
       {currentView === 'clubes' ? (
         <div className="divisions-container">
+          {escolhaAtiva && escolha ? (
+            <EscolhaView escolha={escolha} teams={teams} users={allUsers} isAdmin={isAdmin} uid={userData.uid} minhaSobra={minhaSobra} />
+          ) : isMarketOpen && (
+            <CandidaturasPanel
+              uid={userData.uid}
+              temClube={!!userData.teamId}
+              opcoes={minhasOpcoes}
+              teams={teams}
+              users={allUsers}
+              isAdmin={isAdmin}
+              processando={processing}
+              onEncerrar={handleEncerrarJanela}
+            />
+          )}
           {(['A', 'B'] as const).map(division => {
             const divisionTeams = teams.filter(t => getDivision(t) === division);
             if (divisionTeams.length === 0 && !isAdmin) return null;
@@ -919,14 +808,16 @@ const TeamsPage: React.FC = () => {
                   {divisionTeams.map(team => {
                     const isMyTeam = team.ownerId === userData.uid;
                     const canInteractWithMarket = isMarketOpen;
-                    const hasDeclaredInterest = userData.declaredInterestTeamId === team.id;
-                    const hasDeclaredInterestAny = !!userData.declaredInterestTeamId;
-                    const isAvailable = !team.ownerId && !hasDeclaredInterestAny && canInteractWithMarket && !userData.teamId;
+                    const idxOpcao = minhasOpcoes.indexOf(team.id);
+                    const podeCandidatar = !team.ownerId && isMarketOpen && !escolhaAtiva && !userData.teamId && team.isActive !== false;
+                    const podeSobra = !team.ownerId && souSobra && team.isActive !== false && !clubesEmDisputa.has(team.id);
+                    const isAvailable = (podeCandidatar && (idxOpcao >= 0 || minhasOpcoes.length < MAX_OPCOES)) || podeSobra;
+                    const hasDeclaredInterest = idxOpcao >= 0 || (podeSobra && minhaSobra === team.id);
                     const isTakenByOther = team.ownerId && !isMyTeam;
-                    const interestedList = team.interestedUsers || [];
                     
                     let cardClass = 'team-card';
                     if (isAvailable || hasDeclaredInterest) cardClass += ' available';
+                    if (hasDeclaredInterest) cardClass += ' esc-mine';
                     if (isMyTeam) cardClass += ' my-team';
                     if (isTakenByOther) cardClass += ' taken-other';
                     if (!team.ownerId && !isAvailable && !hasDeclaredInterest) cardClass += ' unavailable'; 
@@ -985,30 +876,40 @@ const TeamsPage: React.FC = () => {
                         )}
                         
                         <div className="team-status-area">
-                          {!team.ownerId && isAvailable && (
-                            <button 
-                              className="btn-secondary" 
-                              style={{ padding: '6px 16px', fontSize: '0.85rem', marginTop: '4px', borderRadius: '20px' }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeclararInteresse(team);
-                              }}
-                            >
-                              Declarar Interesse
+                          {podeCandidatar && idxOpcao >= 0 && (
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+                              <div className="esc-tag">{idxOpcao + 1}ª opção</div>
+                              <button className="btn-secondary" style={{ padding: '6px 16px', fontSize: '0.85rem', marginTop: '4px', borderRadius: '20px' }}
+                                onClick={(e) => { e.stopPropagation(); salvarOpcoes(userData.uid, minhasOpcoes.filter(id => id !== team.id)); }}>
+                                Retirar candidatura
+                              </button>
+                            </div>
+                          )}
+                          {podeCandidatar && idxOpcao < 0 && minhasOpcoes.length < MAX_OPCOES && (
+                            <button className="btn-secondary" style={{ padding: '6px 16px', fontSize: '0.85rem', marginTop: '4px', borderRadius: '20px' }}
+                              onClick={(e) => { e.stopPropagation(); salvarOpcoes(userData.uid, [...minhasOpcoes, team.id]); }}>
+                              Candidatar como {minhasOpcoes.length + 1}ª opção
                             </button>
                           )}
-
-                          {!team.ownerId && hasDeclaredInterest && (
-                            <button 
-                              className="btn-danger" 
-                              style={{ padding: '8px 16px', borderRadius: '24px', fontSize: '0.85rem' }}
-                              onClick={(e) => { e.stopPropagation(); handleCancelarInteresse(team); }}
-                            >
-                              Cancelar Interesse
-                            </button>
+                          {podeCandidatar && idxOpcao < 0 && minhasOpcoes.length >= MAX_OPCOES && (
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '6px' }}>Suas {MAX_OPCOES} opções já foram usadas</span>
                           )}
+                          {podeSobra && (minhaSobra === team.id ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+                              <div className="esc-tag">Sua escolha</div>
+                              <button className="btn-secondary" style={{ padding: '6px 16px', fontSize: '0.85rem', marginTop: '4px', borderRadius: '20px' }}
+                                onClick={(e) => { e.stopPropagation(); salvarSobra(userData.uid, null); }}>
+                                Desfazer escolha
+                              </button>
+                            </div>
+                          ) : (
+                            <button className="btn-secondary" style={{ padding: '6px 16px', fontSize: '0.85rem', marginTop: '4px', borderRadius: '20px' }}
+                              onClick={(e) => { e.stopPropagation(); salvarSobra(userData.uid, team.id); }}>
+                              Escolher este clube
+                            </button>
+                          ))}
                           
-                          {!team.ownerId && !isAvailable && !hasDeclaredInterest && !isAdmin && (
+                          {!team.ownerId && !podeCandidatar && !podeSobra && !isAdmin && (
                             <div className="lock-icon" title={!isMarketOpen ? "Janela de transferências fechada" : "Bloqueado"}>
                               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
                             </div>
@@ -1097,53 +998,6 @@ const TeamsPage: React.FC = () => {
                               Expulsar
                             </button>
                           )}
-
-                          {!team.ownerId && interestedList.length > 0 && (
-                            <div style={{ marginTop: '12px', borderTop: '1px solid var(--border-color)', paddingTop: '8px', width: '100%' }}>
-                              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '8px', textAlign: 'center' }}>
-                                Interessados ({interestedList.length}):
-                              </div>
-                              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center', marginBottom: isAdmin ? '8px' : '0' }}>
-                                {interestedList.map(uid => {
-                                  const u = allUsers.find(x => x.id === uid);
-                                  if (!u) return null;
-                                  return (
-                                    <div key={uid} title={u.name} style={{ display: 'flex', alignItems: 'center' }}>
-                                      {u.photoURL ? (
-                                        <img src={u.photoURL} alt={u.name} style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }} referrerPolicy="no-referrer" />
-                                      ) : (
-                                        <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--primary-color)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem' }}>
-                                          {u.name.charAt(0).toUpperCase()}
-                                        </div>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                              
-                              {isAdmin && (
-                                <>
-                                  {interestedList.length === 1 ? (
-                                    <button 
-                                      className="btn-primary btn-small" 
-                                      onClick={(e) => { e.stopPropagation(); handleAprovarUnico(team); }}
-                                      style={{ width: '100%', fontSize: '0.8rem', padding: '6px' }}
-                                    >
-                                      Aprovar Treinador
-                                    </button>
-                                  ) : (
-                                    <button 
-                                      className="btn-primary btn-small" 
-                                      onClick={(e) => { e.stopPropagation(); handleIniciarSorteio(team); }}
-                                      style={{ width: '100%', fontSize: '0.8rem', padding: '6px', backgroundColor: '#eab308', color: '#000' }}
-                                    >
-                                      Definir treinador
-                                    </button>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                          )}
                         </div>
                       </div>
                     );
@@ -1166,13 +1020,10 @@ const TeamsPage: React.FC = () => {
         allUsers={allUsers}
         isAdmin={isAdmin}
         isMyTeam={!!selectedClubForDetails && selectedClubForDetails.ownerId === userData?.uid}
-        isAvailable={!!selectedClubForDetails && !selectedClubForDetails.ownerId && selectedClubForDetails.isActive !== false && isMarketOpen && !userData?.teamId && !userData?.declaredInterestTeamId}
-        hasDeclaredInterest={!!selectedClubForDetails && userData?.declaredInterestTeamId === selectedClubForDetails.id}
+        isAvailable={false}
+        hasDeclaredInterest={false}
         canInteractWithMarket={isMarketOpen}
         onClose={() => setSelectedClubForDetails(null)}
-        onDeclareInterest={handleDeclararInteresse}
-        onCancelInterest={handleCancelarInteresse}
-        onAdminAddInterest={handleAdminAddInterest}
         onResign={(t) => setConfirmDemitirTeam(t)}
         onEdit={(t) => { setSelectedClubForDetails(null); openEditModal(t); }}
       />
