@@ -102,6 +102,8 @@ export interface TimeBasico {
   division?: 'A' | 'B' | 'NONE';
   contractYears?: number;
   defaultContractYears?: number;
+  /** técnico → temporada em que não pode voltar (demitido do clube na anterior) */
+  demitidos?: Record<string, number>;
 }
 export interface UsuarioBasico {
   id: string;
@@ -206,6 +208,7 @@ async function iniciarRodadaInterna(
     const teamId = r <= MAX_OPCOES ? c?.opcoes?.[r - 1] : c?.sobra;
     const team = teams.find(x => x.id === teamId);
     if (!teamId || !team || !clubeDisponivel(team) || ocupados.has(teamId)) continue;
+    if (team.demitidos?.[uid] === state.temporada) continue; // demitido não volta ao clube nesta temporada
     (grupos[teamId] ||= []).push(uid);
   }
   const batch = writeBatch(db);

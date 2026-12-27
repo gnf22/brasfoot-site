@@ -5,7 +5,7 @@ import { isAdminEmail } from '../admin';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import TournamentsView from '../components/TournamentsView';
-import { SeasonData, NewsItem, updateSeasonYear, calculateGoalXP, formatGoalName } from '../services/seasonService';
+import { SeasonData, NewsItem, updateSeasonYear, calculateGoalXP, formatGoalName, demitidoDoClube } from '../services/seasonService';
 import SeasonEndModal from '../components/SeasonEndModal';
 import SeasonReportModal from '../components/SeasonReportModal';
 import RenewalModal from '../components/RenewalModal';
@@ -20,6 +20,7 @@ interface Team {
   id: string;
   name: string;
   logoUrl: string;
+  demitidos?: Record<string, number>;
   color?: string;
   secondaryColor?: string;
   ownerId: string | null;
@@ -812,8 +813,9 @@ const TeamsPage: React.FC = () => {
                     const isMyTeam = team.ownerId === userData.uid;
                     const canInteractWithMarket = isMarketOpen;
                     const idxOpcao = minhasOpcoes.indexOf(team.id);
-                    const podeCandidatar = !team.ownerId && isMarketOpen && !escolhaAtiva && !userData.teamId && team.isActive !== false;
-                    const podeSobra = !team.ownerId && souSobra && team.isActive !== false && !clubesEmDisputa.has(team.id);
+                    const demitidoAqui = demitidoDoClube(team, userData.uid, season.currentYear);
+                    const podeCandidatar = !team.ownerId && isMarketOpen && !escolhaAtiva && !userData.teamId && team.isActive !== false && !demitidoAqui;
+                    const podeSobra = !team.ownerId && souSobra && team.isActive !== false && !clubesEmDisputa.has(team.id) && !demitidoAqui;
                     const isAvailable = (podeCandidatar && (idxOpcao >= 0 || minhasOpcoes.length < MAX_OPCOES)) || podeSobra;
                     const hasDeclaredInterest = idxOpcao >= 0 || (podeSobra && minhaSobra === team.id);
                     const isTakenByOther = team.ownerId && !isMyTeam;
@@ -919,8 +921,11 @@ const TeamsPage: React.FC = () => {
                             </button>
                           ))}
                           
+                          {!team.ownerId && demitidoAqui && (
+                            <div className="fim-demitido-txt" title={`Você foi demitido deste clube em ${season.currentYear - 1} e não pode voltar nesta temporada`}>Demitido em {season.currentYear - 1}</div>
+                          )}
                           {!team.ownerId && !podeCandidatar && !podeSobra && !isAdmin && (
-                            <div className="lock-icon" title={!isMarketOpen ? "Janela de transferências fechada" : "Bloqueado"}>
+                            <div className={`lock-icon${demitidoAqui ? ' fim-demitido' : ''}`} title={demitidoAqui ? `Você foi demitido deste clube em ${season.currentYear - 1}` : !isMarketOpen ? "Janela de transferências fechada" : "Bloqueado"}>
                               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
                             </div>
                           )}

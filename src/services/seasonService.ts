@@ -216,6 +216,24 @@ export const calculateGoalXP = (
   return { xp, desc };
 };
 
+/** Risco de demissão (%) no fim da temporada; 0 = fora de risco. Mesma conta usada no sorteio. */
+export const calcularRiscoDemissao = (newPrestige: number, totalDelta: number, clubStatus?: string): number => {
+  const isAtRisk = newPrestige <= 65 || totalDelta <= -15 || (clubStatus === 'Grande' && newPrestige <= 70);
+  if (!isAtRisk) return 0;
+  // Futebol Brasileiro: Cobrança altíssima! Quanto menor o prestígio ou pior a temporada, maior o risco de demissão.
+  let riskPercent = Math.min(95, Math.max(25, (70 - newPrestige) * 2.2 + 25));
+  if (clubStatus === 'Grande') riskPercent += 30;
+  else if (clubStatus === 'Médio') riskPercent += 15;
+  else if (clubStatus === 'Pequeno') riskPercent -= 5;
+  if (totalDelta <= -10) riskPercent += 20;
+  if (totalDelta <= -25) riskPercent += 20;
+  return Math.min(95, Math.max(25, riskPercent));
+};
+
+/** Técnico demitido do clube não pode voltar a ele na temporada indicada. */
+export const demitidoDoClube = (team: { demitidos?: Record<string, number> }, uid: string | null | undefined, temporada: number): boolean =>
+  !!uid && team.demitidos?.[uid] === temporada;
+
 export const calculateNextSeasonGoals = (
   team: { division?: 'A' | 'B' | 'NONE'; clubStatus?: string; goals?: { serieA?: string; serieB?: string; copaBrasil?: string; internacional?: string } },
   results: { serieA?: string; serieB?: string; copaBrasil?: string; internacional?: string }

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo · Encerrar temporada pelo .json</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<style>
+.head{display:flex;align-items:flex-start;gap:16px;padding:18px 20px;border-bottom:1px solid #eef0f3}
+.head h2{font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px}
+.head h2 .yr{font-size:11px;font-weight:800;letter-spacing:.6px;background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:999px}
+.head p{font-size:12.5px;color:#6b7280;margin-top:4px;line-height:1.45;max-width:640px}
+.head .x{margin-left:auto}
+
+.file{display:flex;align-items:center;gap:14px;padding:14px 20px;background:#fafbfc;border-bottom:1px solid #eef0f3}
+.file .ico{width:34px;height:42px;border:1px solid #d1d5db;border-radius:4px;background:#fff;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font-size:8.5px;font-weight:800;color:#16a34a;position:relative}
+.file .ico:before{content:"";position:absolute;top:-1px;right:-1px;border-left:9px solid #d1d5db;border-bottom:9px solid #d1d5db;border-top:9px solid #fafbfc;border-right:9px solid #fafbfc}
+.file .nm{font-weight:700;font-size:14px}
+.file .sub{font-size:12px;color:#6b7280;margin-top:2px}
+.file .chips{margin-left:auto;display:flex;gap:6px;align-items:center}
+.warnline{display:flex;gap:10px;align-items:flex-start;padding:10px 20px;background:#fffbeb;border-bottom:1px solid #fde68a;color:#92400e;font-size:12.5px;line-height:1.45}
+.warnline b{color:#78350f}
+
+.rows{padding:6px 0}
+.row{display:grid;grid-template-columns:230px repeat(3,minmax(0,1fr)) 180px;gap:0;border-bottom:1px solid #f0f1f3;align-items:stretch}
+.row:last-child{border-bottom:0}
+.who{display:flex;align-items:center;gap:10px;padding:12px 14px 12px 20px;position:relative}
+.who:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--c)}
+.who img{width:34px;height:34px}
+.who .t{font-weight:700;font-size:14px}
+.who .o{font-size:12px;color:#6b7280;margin-top:2px;display:flex;align-items:center;gap:6px}
+.cell{padding:10px 12px;border-left:1px solid #f3f4f6;display:flex;flex-direction:column;gap:3px;min-width:0}
+.cell .lb{font-size:10px;font-weight:700;letter-spacing:.6px;color:#9ca3af;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+.cell .lb .src{font-size:9.5px;letter-spacing:.3px;font-weight:700;color:#16a34a;background:#f0fdf4;border:1px solid #bbf7d0;padding:0 5px;border-radius:4px;text-transform:none}
+.cell .lb .src.live{color:#b45309;background:#fffbeb;border-color:#fde68a}
+.cell .res{font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.cell .res .caret{margin-left:auto;color:#cbd5e1;font-size:10px}
+.cell .meta{font-size:11.5px;color:#6b7280}
+.cell .why{font-size:11px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp{font-size:11px;font-weight:800;padding:1px 6px;border-radius:4px}
+.xp.pos{background:#dcfce7;color:#166534}.xp.neg{background:#fee2e2;color:#991b1b}.xp.zero{background:#f1f5f9;color:#64748b}
+.cell.none .res{color:#cbd5e1;font-weight:600}
+.end{padding:10px 18px 10px 14px;border-left:1px solid #f3f4f6;display:flex;flex-direction:column;justify-content:center;gap:6px;background:#fcfcfd}
+.pr{display:flex;align-items:baseline;gap:6px;font-weight:800;font-size:15px}
+.pr s{color:#9ca3af;font-weight:600;font-size:12px;text-decoration:none}
+.pr .d{font-size:11.5px;font-weight:800}
+.risk{font-size:11px;color:#6b7280;display:flex;align-items:center;gap:6px}
+.meter{flex:1;height:5px;border-radius:3px;background:#eef0f3;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px}
+.risk b{color:#111827}
+
+.foot{display:flex;align-items:center;gap:14px;padding:14px 20px;border-top:1px solid #e5e7eb;background:#fafbfc;border-radius:0 0 12px 12px}
+.foot .rule{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#374151;line-height:1.45}
+.foot .lock{width:30px;height:30px;border-radius:8px;background:#fee2e2;color:#b91c1c;display:flex;align-items:center;justify-content:center;flex:none}
+.foot .btns{margin-left:auto;display:flex;gap:8px}
+.btn.gold{background:#eab308;border-color:#eab308;color:#111827;font-weight:800}
+
+.after{margin-top:18px;display:grid;grid-template-columns:1.1fr 1fr;gap:16px}
+.after h3{font-size:14px;font-weight:800;padding:14px 16px 10px;border-bottom:1px solid #f0f1f3;display:flex;align-items:center;gap:8px}
+.after h3 small{margin-left:auto;font-size:11.5px;color:#6b7280;font-weight:600}
+.dec{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid #f3f4f6}
+.dec:last-child{border-bottom:0}
+.dec img{width:28px;height:28px}
+.dec .t{font-weight:700;font-size:13px}
+.dec .s{font-size:11.5px;color:#6b7280;margin-top:1px}
+.dec .tag{margin-left:auto}
+.tag{font-size:10.5px;font-weight:800;letter-spacing:.3px;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.tag.fired{background:#fee2e2;color:#991b1b}.tag.trust{background:#fef3c7;color:#92400e}.tag.stay{background:#f1f5f9;color:#475569}.tag.renew{background:#dbeafe;color:#1e40af}
+.pick{padding:14px 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.club{border:1px solid #e5e7eb;border-radius:10px;padding:12px 8px 10px;text-align:center;position:relative;border-bottom:3px solid var(--c);background:#fff}
+.club img{width:40px;height:40px}
+.club .n{font-weight:700;font-size:12.5px;margin-top:6px}
+.club .s{font-size:11px;color:#6b7280;margin-top:2px}
+.club.locked{background:repeating-linear-gradient(135deg,#fff,#fff 8px,#fef2f2 8px,#fef2f2 16px);border-color:#fecaca}
+.club.locked img{filter:grayscale(1);opacity:.55}
+.club.locked .s{color:#b91c1c;font-weight:700}
+.club .lk{position:absolute;top:7px;right:7px;width:20px;height:20px;border-radius:50%;background:#ef4444;color:#fff;display:flex;align-items:center;justify-content:center}
+.note{padding:0 16px 14px;font-size:12px;color:#6b7280;line-height:1.5}
+.note b{color:#374151}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <div class="brand">FutNews</div>
+  <div class="tabs"><span class="on">Clubes</span><span>Seleções</span><span>Notícias</span></div>
+  <div class="me"><i>GN</i>Admin</div>
+</div></div>
+
+<div class="wrap">
+  <div class="card" id="modal"></div>
+  <div class="after" id="after"></div>
+</div>
+
+<script src="clubs.js"></script>
+<script src="data/fim_dados.js"></script>
+<script>
+const D = window.FIM;
+const br = (iso) => iso.split('-').reverse().join('/');
+const svgLock = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+
+// ---------- regras do site (iguais às de seasonService.ts)
+function rank(comp, v) {
+  const M = {
+    serieA: { 'Rebaixado': 0, 'Permanecer': 1, 'Quartas de Final': 2, 'Semi Final': 3, 'Final': 4, 'Campeão': 5 },
+    serieB: { 'Não Subir': 0, 'Subir': 1, 'Campeão': 2 },
+    copaBrasil: { 'Primeira Fase': 1, 'Segunda Fase': 2, 'Terceira Fase': 3, 'Oitavas de Final': 4, 'Quartas de Final': 5, 'Semi Final': 6, 'Final': 7, 'Campeão': 8 },
+    internacional: { 'Pré Libertadores': 1, 'Fase de Grupos': 2, 'Oitavas de Final': 3, 'Quartas de Final': 4, 'Semi Final': 5, 'Final': 6, 'Campeão': 7 },
+  };
+  return v ? (M[comp][v] ?? -1) : -1;
+}
+function xpOf(comp, result, status, goal) {
+  if (!result || result === 'Nenhuma') return 0;
+  const r = rank(comp, result), g = goal && goal !== 'Nenhuma' ? rank(comp, goal) : -1;
+  const base = (k) => ({ 1: 1, 2: 1, 3: 1, 4: 2, 5: 2, 6: 3, 7: 3, 8: 5 })[k] ?? 2;
+  let xp;
+  if (r === 0) xp = comp === 'serieA' ? -35 : -15;
+  else if (g > 0) xp = r < g ? [0, -10, -20, -30, -40][Math.min(4, g - r)] || -50 : r === g ? base(r) : Math.min(15, base(g) + (r - g) * 3);
+  else xp = base(r);
+  if (status === 'Grande' && xp < 0) xp = Math.round(xp * 1.3);
+  if (status === 'Pequeno') xp = Math.round(xp * (xp > 0 ? 1.5 : .5));
+  if (status === 'Médio') xp = Math.round(xp * (xp > 0 ? 1.25 : .75));
+  return xp;
+}
+function riskOf(newP, delta, status) {
+  const at = newP <= 65 || delta <= -15 || (status === 'Grande' && newP <= 70);
+  if (!at) return 0;
+  let r = Math.min(95, Math.max(25, (70 - newP) * 2.2 + 25));
+  r += status === 'Grande' ? 30 : status === 'Médio' ? 15 : -5;
+  if (delta <= -10) r += 20; if (delta <= -25) r += 20;
+  return Math.round(Math.min(95, Math.max(25, r)));
+}
+
+// ---------- fase do jogo → degrau do site
+const CB = { 'Primeira fase': 'Primeira Fase', 'Segunda fase': 'Segunda Fase', 'Terceira fase': 'Terceira Fase', 'Oitavas': 'Oitavas de Final', 'Quartas': 'Quartas de Final', 'Semifinal': 'Semi Final', 'Final': 'Final' };
+const INT = (f) => /^Prelim|^Pré|^Qualif/.test(f) ? 'Pré Libertadores' : f === 'Fase de grupos' || f === 'Playoffs' ? 'Fase de Grupos' : ({ 'Oitavas': 'Oitavas de Final', 'Quartas': 'Quartas de Final', 'Semifinal': 'Semi Final', 'Final': 'Final' })[f];
+function porque(j) {
+  if (!j) return '';
+  if (j.campeao) return 'campeão';
+  const u = j.ultimo;
+  return `último jogo: ${u.gp}–${u.gc} ${u.gp > u.gc ? 'sobre o' : u.gp < u.gc ? 'para o' : 'com o'} ${u.adv} · ${br(u.data).slice(0, 5)}`;
+}
+
+const SIG = { 'Grêmio': 'GRE', 'Vitória': 'VIT', 'Cruzeiro': 'CRU', 'Santos': 'SAN', 'Corinthians': 'COR', 'Flamengo': 'FLA', 'São Paulo': 'SAO', 'Palmeiras': 'PAL', 'Sport': 'SPT' };
+const linhas = D.linhas.map((l) => {
+  const t = l.team, st = t.clubStatus || 'Grande', g = t.goals || {};
+  const divB = t.division === 'B';
+  const sa = divB ? null : { comp: 'serieA', lb: 'Série A',
+    v: l.clube.situacao === 'Rebaixado' ? 'Rebaixado' : l.sa?.campeao ? 'Campeão' : ({ 'Final': 'Final', 'Semifinal': 'Semi Final', 'Quartas': 'Quartas de Final' })[l.sa?.fase] || 'Permanecer',
+    why: `${l.clube.posicao}º de ${l.clube.de} na liga${l.sa?.fase ? '' : ' · sem mata-mata no jogo'}`, live: !D.completa };
+  const cb = l.cb ? { comp: 'copaBrasil', lb: 'Copa do Brasil', v: l.cb.campeao ? 'Campeão' : CB[l.cb.fase], why: porque(l.cb), live: l.cb.fase === 'Semifinal' && !l.cb.campeao && l.cb.ultimo.gp > l.cb.ultimo.gc } : { comp: 'copaBrasil', lb: 'Copa do Brasil', v: 'Nenhuma', why: 'não disputou' };
+  const it = l.lib || l.sud;
+  const nomeInt = l.lib ? 'Libertadores' : 'Sul-Americana';
+  const int = it ? { comp: 'internacional', lb: nomeInt, v: it.campeao ? 'Campeão' : INT(it.fase), why: porque(it) } : { comp: 'internacional', lb: 'Internacional', v: 'Nenhuma', why: 'não disputou' };
+  const cells = [sa || { comp: 'serieB', lb: 'Série B', v: 'Subir' }, cb, int];
+  for (const c of cells) c.xp = xpOf(c.comp, c.v, st, g[c.comp]), c.meta = g[c.comp];
+  const delta = cells.reduce((s, c) => s + c.xp, 0);
+  const p0 = Math.min(100, Math.max(0, l.prestige ?? 70)), p1 = Math.min(100, Math.max(0, p0 + delta));
+  return { l, t, st, cells, delta, p0, p1, risk: riskOf(p1, delta, st), sig: SIG[t.name] };
+}).sort((a, b) => b.risk - a.risk || a.delta - b.delta);
+
+const xpTag = (x) => `<span class="xp ${x > 0 ? 'pos' : x < 0 ? 'neg' : 'zero'}">${x > 0 ? '+' : ''}${x}</span>`;
+const cell = (c) => c.v === 'Nenhuma'
+  ? `<div class="cell none"><div class="lb">${c.lb}</div><div class="res">Não disputou</div><div class="meta">Meta: ${c.meta && c.meta !== 'Nenhuma' ? c.meta : '—'}</div></div>`
+  : `<div class="cell"><div class="lb">${c.lb}<span class="src ${c.live ? 'live' : ''}">${c.live ? 'em andamento' : 'do jogo'}</span></div>
+      <div class="res">${c.v} ${xpTag(c.xp)}<span class="caret">▾</span></div>
+      <div class="meta">Meta: ${c.meta && c.meta !== 'Nenhuma' ? c.meta : '—'}</div>
+      ${c.why ? `<div class="why" title="${c.why}">${c.why}</div>` : ''}</div>`;
+const riskColor = (r) => r >= 60 ? '#ef4444' : r >= 30 ? '#f59e0b' : '#22c55e';
+const badge = (st) => `<span class="badge ${st[0]}">${st.toUpperCase()}</span>`;
+
+const rows = linhas.map((x) => {
+  const cl = CLUBS[x.sig] || {};
+  return `<div class="row">
+    <div class="who" style="--c:${cl.c || '#94a3b8'}"><img class="crest" src="${cl.logo || x.t.logoUrl}"><div><div class="t">${x.t.name}</div><div class="o">${x.t.ownerName} ${badge(x.st)}</div></div></div>
+    ${x.cells.map(cell).join('')}
+    <div class="end">
+      <div class="pr"><s>${x.p0}</s>→ ${x.p1} <span class="d" style="color:${x.delta >= 0 ? '#16a34a' : '#dc2626'}">${x.delta >= 0 ? '+' : ''}${x.delta}</span></div>
+      <div class="risk">Demissão <div class="meter"><i style="width:${x.risk}%;background:${riskColor(x.risk)}"></i></div><b>${x.risk}%</b></div>
+    </div>
+  </div>`;
+}).join('');
+
+const corintians = linhas.find((x) => x.t.name === 'Corinthians');
+document.getElementById('modal').innerHTML = `
+  <div class="head">
+    <div><h2>Encerramento da temporada <span class="yr">${D.ano}</span></h2>
+      <p>Os resultados vêm do arquivo exportado pelo Brasfoot. Confira, ajuste se precisar e encerre: o site calcula o prestígio, sorteia as demissões e publica o balanço.</p></div>
+    <span class="btn sm x">✕</span>
+  </div>
+  <div class="file">
+    <div class="ico">JSON</div>
+    <div><div class="nm">temporada_${D.ano}.json</div><div class="sub">Exportado do jogo em ${br(D.data)}</div></div>
+    <div class="chips"><span class="pill open">${linhas.length} de ${linhas.length} clubes encontrados</span><span class="btn sm">Trocar arquivo</span></div>
+  </div>
+  ${D.completa ? '' : `<div class="warnline">⚠ <div><b>A temporada ainda não terminou no jogo.</b> A Copa do Brasil está sem a final${corintians ? ` (Corinthians na decisão)` : ''} e a Série A ainda tem rodadas. Os campos marcados <b>em andamento</b> mostram até onde o clube chegou; o ideal é exportar de novo no fim do ano.</div></div>`}
+  <div class="rows">${rows}</div>
+  <div class="foot">
+    <div class="rule"><span class="lock">${svgLock}</span><div><b>Demitido não volta ao clube em ${D.ano + 1}.</b> O clube fica bloqueado para esse técnico na escolha da próxima temporada.</div></div>
+    <div class="btns"><span class="btn">Cancelar</span><span class="btn gold">Encerrar ${D.ano} e sortear demissões</span></div>
+  </div>`;
+
+// ---------- depois do sorteio (como aparece) e a escolha seguinte
+const exemplo = linhas[0];
+const outros = linhas.slice(1, 4);
+const decTag = (x, i) => i === 0 && x.risk ? '<span class="tag fired">DEMITIDO</span>' : x.risk ? '<span class="tag trust">VOTO DE CONFIANÇA</span>' : '<span class="tag stay">PERMANECE</span>';
+document.getElementById('after').innerHTML = `
+  <div class="card"><h3>Depois do sorteio <small>como fica o balanço</small></h3>
+    ${[exemplo, ...outros].map((x, i) => { const cl = CLUBS[x.sig] || {}; return `<div class="dec"><img class="crest" src="${cl.logo || x.t.logoUrl}"><div><div class="t">${x.t.ownerName} · ${x.t.name}</div><div class="s">Prestígio ${x.p0} → ${x.p1} · risco ${x.risk}%</div></div><span class="tag-wrap" style="margin-left:auto">${decTag(x, i)}</span></div>`; }).join('')}
+    <div class="note">${exemplo.risk ? `O primeiro da lista é só ilustração: o sorteio de verdade usa o risco de cada um.` : `Com esses resultados ninguém fica em risco: todos começaram com 100 de prestígio.`}</div>
+  </div>
+  <div class="card"><h3>Escolha de ${D.ano + 1} <small>visão de ${exemplo.t.ownerName}</small></h3>
+    <div class="pick">
+      ${[exemplo, ...outros.slice(0, 2)].map((x, i) => { const cl = CLUBS[x.sig] || {}; return i === 0
+        ? `<div class="club locked" style="--c:${cl.c}"><span class="lk">${svgLock}</span><img class="crest" src="${cl.logo}"><div class="n">${x.t.name}</div><div class="s">Demitido em ${D.ano}</div></div>`
+        : `<div class="club" style="--c:${cl.c}"><img class="crest" src="${cl.logo}"><div class="n">${x.t.name}</div><div class="s">Disponível</div></div>`; }).join('')}
+    </div>
+    <div class="note">O clube aparece travado só para quem foi demitido dele, e só na temporada seguinte. Na rodada de sobras ele também não entra.</div>
+  </div>`;
+</script>
+</body>
+</html>
