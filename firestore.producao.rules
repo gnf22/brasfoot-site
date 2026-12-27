@@ -1,18 +1,22 @@
 rules_version = '2';
 
+// Regras de produção. Nada é lido nem gravado sem login (os robôs que varrem
+// bancos abertos ficam de fora); excluir documentos, só o admin.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function admin() { return logado() && request.auth.token.email == 'gnferreira2000@gmail.com'; }
     function secreta(colecao) { return colecao.matches('candidaturas.*'); }
-    function admin() { return request.auth != null && request.auth.token.email == 'gnferreira2000@gmail.com'; }
 
     // candidaturas da escolha de técnicos: só o próprio técnico e o admin leem e gravam
     match /{colecao}/{uid} {
-      allow read, write: if secreta(colecao) && request.auth != null && (request.auth.uid == uid || admin());
+      allow read, write: if secreta(colecao) && logado() && (request.auth.uid == uid || admin());
     }
 
-    // todo o resto continua aberto como antes (o site do ranking lê sem login)
+    // o resto: qualquer técnico logado lê e grava; excluir, só o admin
     match /{colecao}/{document=**} {
-      allow read, write: if !secreta(colecao);
+      allow read, create, update: if logado() && !secreta(colecao);
+      allow delete: if admin() && !secreta(colecao);
     }
   }
 }

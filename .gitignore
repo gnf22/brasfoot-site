@@ -29,3 +29,6 @@ firebase-debug.log
 firestore-debug.log
 ui-debug.log
 mockups/data/
+backups/
+.env.*
+!.env.teste
