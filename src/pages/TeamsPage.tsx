@@ -15,6 +15,7 @@ import { teamsCache, nationalTeamsCache, usersCache, globalSettingsCache, season
 import { Candidatura, EscolhaState, MAX_OPCOES, encerrarJanelaEResolver, ouvirCandidatura, salvarOpcoes, salvarSobra } from '../services/escolhaService';
 import CandidaturasPanel from '../components/escolha/CandidaturasPanel';
 import EscolhaView from '../components/escolha/EscolhaView';
+import { baixarCompetidores, competidoresClubes } from '../services/competidoresExport';
 
 interface Team {
   id: string;
@@ -754,6 +755,13 @@ const TeamsPage: React.FC = () => {
                     onClick={openManageTeams}
                   >
                     Gerenciar Clubes
+                  </button>
+                  <button
+                    className="btn-secondary"
+                    title="Baixa um .json com os clubes da temporada e seus técnicos, para importar no site do ranking"
+                    onClick={() => baixarCompetidores('clubes', season.currentYear, competidoresClubes(teams, allUsers))}
+                  >
+                    ⬇ Exportar competidores
                   </button>
                 </>
               )}

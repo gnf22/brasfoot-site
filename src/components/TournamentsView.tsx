@@ -12,6 +12,7 @@ import {
 import CandidaturasPanel from './escolha/CandidaturasPanel';
 import EscolhaView from './escolha/EscolhaView';
 import './escolha/escolha.css';
+import { baixarCompetidores, competidoresTorneio, CompeticaoExport } from '../services/competidoresExport';
 
 export interface NationalTeam {
   id: string;
@@ -148,6 +149,8 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
   const { user, userData } = useAuth();
   const [alertMsg, setAlertMsg] = useState<AlertMessage | null>(null);
   const [nationalTeams, setNationalTeams] = useState<NationalTeam[]>([]);
+  const [anoExport, setAnoExport] = useState(2026);
+  useEffect(() => seasonCache.subscribe((s: any) => setAnoExport(s?.currentYear ?? 2026)), []);
   const [tournamentData, setTournamentData] = useState<TournamentData>({});
   const [allUsers, setAllUsers] = useState<any[]>([]);
   
@@ -893,13 +896,31 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
   const idsTorneio = new Set(Object.values(tournamentData).flat());
   const selecoesTorneio = nationalTeams.filter(t => idsTorneio.has(t.id));
 
+  const exportar = (comp: CompeticaoExport, prefixo: string) => {
+    const lista = competidoresTorneio(tournamentData, prefixo, nationalTeams, allUsers);
+    if (!lista.length) {
+      setAlertMsg({ title: 'Exportar competidores', message: 'Nenhuma seleção nos grupos deste torneio ainda.', type: 'warning' });
+      return;
+    }
+    baixarCompetidores(comp, anoExport, lista);
+  };
+  const dica = 'Baixa um .json com as seleções dos grupos e seus técnicos, para importar no site do ranking';
+
   return (
     <div className="tournaments-wrapper">
       {isAdmin && (
-        <div className="admin-toolbar" style={{ marginBottom: '1.5rem' }}>
+        <div className="admin-toolbar" style={{ marginBottom: '1.5rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button className="btn-secondary" onClick={() => setAdminModalOpen(true)}>
             ⚙️ Gerenciar Grupos
           </button>
+          {type === 'world_cup' ? (
+            <button className="btn-secondary" title={dica} onClick={() => exportar('copa_do_mundo', 'WC')}>⬇ Exportar competidores</button>
+          ) : (
+            <>
+              <button className="btn-secondary" title={dica} onClick={() => exportar('euro', 'EURO')}>⬇ Exportar competidores da Euro</button>
+              <button className="btn-secondary" title={dica} onClick={() => exportar('copa_america', 'CA')}>⬇ Exportar competidores da Copa América</button>
+            </>
+          )}
         </div>
       )}
 
