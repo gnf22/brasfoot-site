@@ -202,9 +202,67 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
   );
 
   // Define Groups based on type
-  const worldCupGroups = ['A','B','C','D','E','F','G','H','I','J','K','L']; // 12 groups, 4 each
-  const euroGroups = ['A','B','C','D','E','F']; // 6 groups, 4 each
-  const copaAmericaGroups = ['A','B']; // 2 groups, 5 each
+  // grupos padrão; se o Brasfoot trouxer mais grupos ou grupos maiores, a tela cresce junto
+  const letrasDe = (prefix: string, padrao: string[]) => [...new Set([...padrao, ...Object.keys(tournamentData)
+    .filter(k => k.startsWith(prefix + '_') && (tournamentData[k] || []).length > 0).map(k => k.slice(prefix.length + 1))])].sort();
+  const tamanhoDe = (prefix: string, padrao: number) => Math.max(padrao, ...Object.entries(tournamentData)
+    .filter(([k]) => k.startsWith(prefix + '_')).map(([, v]) => (v || []).length));
+  const worldCupGroups = letrasDe('WC', ['A','B','C','D','E','F','G','H','I','J','K','L']); // 12 groups, 4 each
+  const euroGroups = letrasDe('EURO', ['A','B','C','D','E','F']); // 6 groups, 4 each
+  const copaAmericaGroups = letrasDe('CA', ['A','B']); // 2 groups, 5 each
+  const importRef = useRef<HTMLInputElement>(null);
+
+  // --- Importar os grupos exportados pelo Brasfoot (versão ADM) ---
+  const normNome = (s: string) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const APELIDOS: Record<string, string> = {
+    // nomes do Brasfoot → nomes do FutNews
+    'rep dem congo': 'rd congo', 'republica democratica do congo': 'rd congo', 'eua': 'estados unidos', 'paises baixos': 'holanda',
+    'bielorussia': 'bielorrussia', 'tchequia': 'republica tcheca', 'emirados arabes': 'emirados arabes unidos', 'bosnia': 'bosnia e herzegovina',
+    'tadjquistao': 'tadjiquistao', 'taipe chines': 'taipe chinesa',
+  };
+  /** nome exato, apelido conhecido ou o único nome do FutNews que começa igual */
+  const acharSelecao = (porNome: Map<string, string>, nome: string): string | undefined => {
+    const k = normNome(nome);
+    const id = porNome.get(k) ?? porNome.get(APELIDOS[k] ?? '');
+    if (id) return id;
+    const comeca = [...porNome.keys()].filter(n => n.startsWith(k + ' '));
+    return comeca.length === 1 ? porNome.get(comeca[0]) : undefined;
+  };
+  const importarGruposBrasfoot = async (f: File) => {
+    try {
+      const j = JSON.parse(await f.text());
+      if (j?.formato !== 'brasfoot-grupos') throw new Error('Este .json não são grupos exportados pelo Brasfoot (botão Exportar grupos).');
+      const chaves = type === 'world_cup' ? ['WC'] : ['EURO', 'CA'];
+      const torneios = (j.torneios || []).filter((t: { chave: string }) => chaves.includes(t.chave));
+      if (!torneios.length) throw new Error(`O arquivo não tem ${type === 'world_cup' ? 'a Copa do Mundo' : 'a Eurocopa nem a Copa América'} (temporada ${j.ano}).`);
+      const porNome = new Map(nationalTeams.map(t => [normNome(t.name), t.id]));
+      const novo: TournamentData = { ...tournamentData };
+      const faltam: string[] = [];
+      const resumo: string[] = [];
+      for (const t of torneios) {
+        Object.keys(novo).filter(k => k.startsWith(t.chave + '_')).forEach(k => delete novo[k]);
+        let n = 0;
+        for (const g of t.grupos) {
+          const ids: string[] = [];
+          for (const nome of g.selecoes as string[]) {
+            const id = acharSelecao(porNome, nome);
+            if (id) { ids.push(id); n++; } else faltam.push(`${nome} (${t.nome}, grupo ${g.nome})`);
+          }
+          novo[`${t.chave}_${g.nome}`] = ids;
+        }
+        resumo.push(`${t.nome}: ${t.grupos.length} grupos, ${n} seleções`);
+      }
+      setTournamentData(novo);
+      setUnsaved(true);
+      setAlertMsg({
+        title: 'Grupos importados do Brasfoot',
+        message: `${resumo.join(' · ')}.${faltam.length ? ` Não encontrei: ${faltam.join(', ')}. Arraste essas à mão.` : ''} Confira e clique em Salvar Alterações.`,
+        type: faltam.length ? 'warning' : 'success',
+      });
+    } catch (e) {
+      setAlertMsg({ title: 'Importar grupos', message: (e as Error).message, type: 'error' });
+    }
+  };
 
   useEffect(() => {
     // Fetch Teams from Shared Cache
@@ -799,7 +857,7 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
     <div className="tournament-section">
       <h2 className="tournament-title">Copa do Mundo</h2>
       <div className="groups-grid world-cup-grid">
-        {worldCupGroups.map(letter => renderGroup('WC', letter, 4))}
+        {worldCupGroups.map(letter => renderGroup('WC', letter, tamanhoDe('WC', 4)))}
       </div>
     </div>
   );
@@ -809,13 +867,13 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
       <div className="euro-section">
         <h2 className="tournament-title">Eurocopa</h2>
         <div className="groups-grid euro-grid">
-          {euroGroups.map(letter => renderGroup('EURO', letter, 4))}
+          {euroGroups.map(letter => renderGroup('EURO', letter, tamanhoDe('EURO', 4)))}
         </div>
       </div>
       <div className="copa-america-section">
         <h2 className="tournament-title">Copa América</h2>
         <div className="groups-grid copa-america-grid">
-          {copaAmericaGroups.map(letter => renderGroup('CA', letter, 5))}
+          {copaAmericaGroups.map(letter => renderGroup('CA', letter, tamanhoDe('CA', 5)))}
         </div>
       </div>
     </div>
@@ -882,6 +940,14 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
                 <h3>Gerenciar Grupos - {type === 'world_cup' ? 'Copa do Mundo' : 'Euro e Copa América'}</h3>
               </div>
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <button
+                  className="btn-secondary"
+                  onClick={() => importRef.current?.click()}
+                  title="Arquivo grupos_ANO.json do botão Exportar grupos (Brasfoot ADM)"
+                >
+                  Importar grupos do Brasfoot
+                </button>
+                <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importarGruposBrasfoot(f); e.target.value = ''; }} />
                 <button 
                   className="btn-danger"
                   onClick={() => setResetModalOpen(true)}
