@@ -18,7 +18,7 @@ export const NOME_POS: Record<PosCx, string> = { G: 'Goleiro', L: 'Lateral', Z: 
 export const NOME_POS_PLURAL: Record<PosCx, string> = { G: 'Goleiros', L: 'Laterais', Z: 'Zagueiros', M: 'Meias', A: 'Atacantes' };
 export const MAX_PEDIDOS = 2;
 /** idade com que as lendas entram no elenco */
-export const IDADE_LENDA = 26;
+export const IDADE_LENDA = 22;
 
 export interface CaixinhaConfig {
   ano: number;
