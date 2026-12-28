@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Mesa from './Mesa';
 import {
-  CaixinhaConfig, Carta, JogadorCx, JogadorJaPedido, MAX_PEDIDOS, NOME_POS, NOME_POS_PLURAL, PosCx,
+  CaixinhaConfig, Carta, IDADE_LENDA, JogadorCx, JogadorJaPedido, MAX_PEDIDOS, NOME_POS, NOME_POS_PLURAL, PosCx,
   enviarCarta, marcarPresenteVisto, ouvirMinhaCarta, ouvirReservas,
 } from '../../services/caixinhaService';
 import './caixinha.css';
@@ -137,7 +137,7 @@ const CartaModal: React.FC<{ ano: number; uid: string; nome: string; team: { id:
                 const t = tomado(j), s = sel.some(x => x.id === j.id);
                 return (
                   <div key={j.id} className={`cx-r ${t ? 'taken' : ''} ${s ? 'sel' : ''}`} onClick={() => escolher(j)}>
-                    <div className="cx-pn">{j.n}<small>{j.d}</small></div>
+                    <div className="cx-pn">{j.n}<small>{j.d}{j.t === 'L' ? ` · entra com ${IDADE_LENDA} anos` : ''}</small></div>
                     {t ? <span className="cx-lock">já pedido</span> : <div className="cx-f">{s ? '✓ ' : ''}{j.f}<small>FORÇA</small></div>}
                   </div>
                 );
@@ -187,7 +187,7 @@ const PresenteModal: React.FC<{ carta: Carta; onFechar: () => void }> = ({ carta
           <div key={j.id} className="cx-g">
             <span className={`cx-kind ${j.t === 'L' ? 'le' : 'at'}`}>{j.t === 'L' ? 'LENDA' : 'CRAQUE DE HOJE'}</span>
             <div className="n">{j.n}</div>
-            <div className="d">{NOME_POS[j.p]} · força {j.f}<br />{j.d}</div>
+            <div className="d">{NOME_POS[j.p]} · {j.t === 'L' ? `${IDADE_LENDA} anos · ` : ''}força {j.f}<br />{j.d}</div>
           </div>
         ))}
       </div>

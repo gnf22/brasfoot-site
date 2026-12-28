@@ -17,6 +17,8 @@ export interface JogadorCx {
 export const NOME_POS: Record<PosCx, string> = { G: 'Goleiro', L: 'Lateral', Z: 'Zagueiro', M: 'Meia', A: 'Atacante' };
 export const NOME_POS_PLURAL: Record<PosCx, string> = { G: 'Goleiros', L: 'Laterais', Z: 'Zagueiros', M: 'Meias', A: 'Atacantes' };
 export const MAX_PEDIDOS = 2;
+/** idade com que as lendas entram no elenco */
+export const IDADE_LENDA = 26;
 
 export interface CaixinhaConfig {
   ano: number;
@@ -115,7 +117,7 @@ export function baixarPresentes(ano: number, cartas: Carta[]) {
   const presentes = cartas.filter(c => c.ano === ano && c.status === 'aprovada').map(c => ({
     tecnico: c.nome,
     clube: c.teamName,
-    jogadores: c.pedidos.map(p => ({ nome: p.n, posicao: NOME_POS[p.p], tipo: p.t === 'L' ? 'lenda' : 'atual', origem: p.d, forca: p.f })),
+    jogadores: c.pedidos.map(p => ({ nome: p.n, posicao: NOME_POS[p.p], tipo: p.t === 'L' ? 'lenda' : 'atual', origem: p.d, forca: p.f, ...(p.t === 'L' ? { idade: IDADE_LENDA } : {}) })),
   }));
   const blob = new Blob([JSON.stringify({ ano, presentes }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
