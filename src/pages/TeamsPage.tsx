@@ -5,7 +5,7 @@ import { isAdminEmail } from '../admin';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import TournamentsView from '../components/TournamentsView';
-import { SeasonData, NewsItem, updateSeasonYear, calculateGoalXP, formatGoalName, demitidoDoClube } from '../services/seasonService';
+import { SeasonData, NewsItem, BalancoTemporada, subscribeBalancos, updateSeasonYear, calculateGoalXP, formatGoalName, formatGoalSerieA, demitidoDoClube } from '../services/seasonService';
 import SeasonEndModal from '../components/SeasonEndModal';
 import SeasonReportModal from '../components/SeasonReportModal';
 import RenewalModal from '../components/RenewalModal';
@@ -55,6 +55,8 @@ const TeamsPage: React.FC = () => {
   const [season, setSeason] = useState<SeasonData>({ currentYear: 2026, status: 'ongoing' });
   const [seasonEndModalOpen, setSeasonEndModalOpen] = useState(false);
   const [globoEsporteModalOpen, setGloboEsporteModalOpen] = useState(false);
+  const [balancos, setBalancos] = useState<BalancoTemporada[]>([]);
+  useEffect(() => subscribeBalancos(setBalancos), []);
   const [selectedNewsArticle, setSelectedNewsArticle] = useState<NewsItem | null>(null);
 
   // States for Modals
@@ -296,7 +298,7 @@ const TeamsPage: React.FC = () => {
     setEditTeamSecondaryColor(team.secondaryColor || '#ffffff');
     setEditContractYears(team.defaultContractYears || team.contractYears || 2);
     setEditClubStatus(team.clubStatus || 'Grande');
-    setEditGoalSerieA(formatGoalName(team.goals?.serieA || 'Permanecer'));
+    setEditGoalSerieA(formatGoalSerieA(team.goals?.serieA || 'Permanecer'));
     setEditGoalSerieB(formatGoalName(team.goals?.serieB || 'Subir'));
     setEditGoalCopaBrasil(formatGoalName(team.goals?.copaBrasil || 'Quartas de Final'));
     setEditGoalInternacional(formatGoalName(team.goals?.internacional || 'Fase de Grupos'));
@@ -706,6 +708,20 @@ const TeamsPage: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+            {balancos.length > 0 && (
+              <select
+                value=""
+                onChange={(e) => {
+                  const b = balancos.find((x) => String(x.ano) === e.target.value);
+                  if (b) { setSelectedNewsArticle(b); setGloboEsporteModalOpen(true); }
+                }}
+                title="Balanço de prestígio e metas de cada temporada encerrada"
+                style={{ padding: '5px 10px', borderRadius: '16px', background: 'var(--bg-color)', color: 'var(--text-color)', border: '1px solid var(--border-color)', fontSize: '0.85rem', cursor: 'pointer' }}
+              >
+                <option value="">📰 Balanços das temporadas</option>
+                {balancos.map((b) => <option key={b.ano} value={b.ano}>Temporada {b.ano}</option>)}
+              </select>
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-color)', padding: '4px 12px', borderRadius: '16px', border: '1px solid var(--border-color)' }}>
               <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Meu Prestígio:</span>
               <strong style={{ color: (userData.prestige ?? 100) < 70 ? 'var(--danger-color)' : 'var(--primary-color)' }}>
@@ -1584,9 +1600,9 @@ const TeamsPage: React.FC = () => {
                         >
                           <option value="Nenhuma">- Nenhuma -</option>
                           <option value="Permanecer">{getEditOptionLabel('serieA', 'Permanecer')}</option>
-                          <option value="Quartas de Final">{getEditOptionLabel('serieA', 'Quartas de Final')}</option>
-                          <option value="Semi Final">{getEditOptionLabel('serieA', 'Semi Final')}</option>
-                          <option value="Final">{getEditOptionLabel('serieA', 'Final')}</option>
+                          <option value="Top 6">{getEditOptionLabel('serieA', 'Top 6')}</option>
+                          <option value="Top 4">{getEditOptionLabel('serieA', 'Top 4')}</option>
+                          <option value="Top 2">{getEditOptionLabel('serieA', 'Top 2')}</option>
                           <option value="Campeão">{getEditOptionLabel('serieA', 'Campeão')}</option>
                         </select>
                       </div>

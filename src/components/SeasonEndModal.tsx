@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { SeasonData, NewsItem, updateSeasonYear, calculateGoalXP, formatGoalName, calculateNextSeasonGoals, calcularRiscoDemissao } from '../services/seasonService';
+import { SeasonData, NewsItem, updateSeasonYear, salvarBalanco, calculateGoalXP, formatGoalName, formatGoalSerieA, calculateNextSeasonGoals, calcularRiscoDemissao } from '../services/seasonService';
 import { lerTemporadaBrasfoot, CompSite, ResultadoDoJogo } from '../services/brasfootTemporada';
 import AlertModal, { AlertMessage } from './AlertModal';
 
@@ -276,6 +276,8 @@ const SeasonEndModal: React.FC<SeasonEndModalProps> = ({
         seasonReportList
       };
 
+      await salvarBalanco(season.currentYear, fullReport);
+
       onSeasonClosed(fullReport);
       onClose();
     } catch (error) {
@@ -397,7 +399,7 @@ const SeasonEndModal: React.FC<SeasonEndModalProps> = ({
                     ) : (
                       <div>
                         <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '2px' }}>
-                          Série A {team.goals?.serieA && team.goals.serieA !== 'Nenhuma' ? `(Meta: ${formatGoalName(team.goals.serieA)})` : ''} {origemTag(team.id, 'serieA', res.serieA)}
+                          Série A {team.goals?.serieA && team.goals.serieA !== 'Nenhuma' ? `(Meta: ${formatGoalSerieA(team.goals.serieA)})` : ''} {origemTag(team.id, 'serieA', res.serieA)}
                         </label>
                         <select
                           value={res.serieA}
@@ -406,9 +408,9 @@ const SeasonEndModal: React.FC<SeasonEndModalProps> = ({
                         >
                           <option value="Nenhuma">- Nenhuma -</option>
                           <option value="Permanecer">{getOptionLabel('serieA', 'Permanecer', team.clubStatus, team.goals?.serieA)}</option>
-                          <option value="Quartas de Final">{getOptionLabel('serieA', 'Quartas de Final', team.clubStatus, team.goals?.serieA)}</option>
-                          <option value="Semi Final">{getOptionLabel('serieA', 'Semi Final', team.clubStatus, team.goals?.serieA)}</option>
-                          <option value="Final">{getOptionLabel('serieA', 'Final', team.clubStatus, team.goals?.serieA)}</option>
+                          <option value="Top 6">{getOptionLabel('serieA', 'Top 6', team.clubStatus, team.goals?.serieA)}</option>
+                          <option value="Top 4">{getOptionLabel('serieA', 'Top 4', team.clubStatus, team.goals?.serieA)}</option>
+                          <option value="Top 2">{getOptionLabel('serieA', 'Top 2', team.clubStatus, team.goals?.serieA)}</option>
                           <option value="Campeão">{getOptionLabel('serieA', 'Campeão', team.clubStatus, team.goals?.serieA)}</option>
                           <option value="Rebaixado">{getOptionLabel('serieA', 'Rebaixado', team.clubStatus, team.goals?.serieA)}</option>
                         </select>

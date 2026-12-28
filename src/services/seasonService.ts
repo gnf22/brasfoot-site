@@ -1,5 +1,5 @@
 import { db } from '../firebase';
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, collection, serverTimestamp } from 'firebase/firestore';
 
 export interface SeasonData {
   currentYear: number;
@@ -38,6 +38,23 @@ export interface NewsItem {
   years?: number;
 }
 
+/** Balanço de uma temporada encerrada (fica guardado em temporadas/{ano} para consulta). */
+export interface BalancoTemporada extends NewsItem {
+  ano: number;
+}
+
+export const salvarBalanco = async (ano: number, report: NewsItem): Promise<void> => {
+  await setDoc(doc(db, 'temporadas', String(ano)), { ...report, ano, salvoEm: serverTimestamp() });
+};
+
+/** Balanços já guardados, do mais recente para o mais antigo. */
+export const subscribeBalancos = (callback: (lista: BalancoTemporada[]) => void) =>
+  onSnapshot(collection(db, 'temporadas'), (snap) => {
+    const lista = snap.docs.map((d) => ({ ...(d.data() as BalancoTemporada), id: d.id }));
+    lista.sort((a, b) => (b.ano || 0) - (a.ano || 0));
+    callback(lista);
+  }, () => callback([])); // sem login as regras não deixam ler: só não mostra
+
 export const getSeasonData = async (): Promise<SeasonData> => {
   const docRef = doc(db, 'settings', 'season');
   const docSnap = await getDoc(docRef);
@@ -72,10 +89,14 @@ const getCompetitionRank = (comp: string, val: string): number => {
     const map: Record<string, number> = {
       'Rebaixado': 0,
       'Permanecer': 1,
+      'Top 6': 2,
+      'Top 4': 3,
+      'Top 2': 4,
+      'Campeão': 5,
+      // metas antigas (por fase do mata-mata) valem o degrau equivalente
       'Quartas de Final': 2,
       'Semi Final': 3,
-      'Final': 4,
-      'Campeão': 5
+      'Final': 4
     };
     return map[val] ?? -1;
   }
@@ -119,6 +140,18 @@ const getCompetitionRank = (comp: string, val: string): number => {
     'Campeão': 7
   };
   return map[val] ?? -1;
+};
+
+/** Degraus da meta da Série A por posição (vale para qualquer formato do campeonato). */
+export const SERIE_A_METAS = ['Permanecer', 'Top 6', 'Top 4', 'Top 2', 'Campeão'];
+
+/** Meta da Série A no formato de posição (metas antigas por fase viram o degrau equivalente). */
+export const formatGoalSerieA = (goal?: string): string => {
+  const g = formatGoalName(goal);
+  if (g === 'Quartas de Final') return 'Top 6';
+  if (g === 'Semi Final') return 'Top 4';
+  if (g === 'Final') return 'Top 2';
+  return g;
 };
 
 export const formatGoalName = (goal?: string): string => {
@@ -263,7 +296,7 @@ export const calculateNextSeasonGoals = (
     return ladder[currIdx];
   };
 
-  const serieALadder = ['Permanecer', 'Quartas de Final', 'Semi Final', 'Final', 'Campeão'];
+  const serieALadder = SERIE_A_METAS;
   const minSerieA = status === 'Grande' ? 1 : 0;
 
   const copaBrasilLadder = [
@@ -290,7 +323,7 @@ export const calculateNextSeasonGoals = (
   const minInter = status === 'Grande' ? 1 : 0;
 
   return {
-    serieA: team.division === 'B' ? 'Nenhuma' : adjustGoal(currentGoals.serieA, results.serieA, 'serieA', serieALadder, minSerieA),
+    serieA: team.division === 'B' ? 'Nenhuma' : adjustGoal(currentGoals.serieA ? formatGoalSerieA(currentGoals.serieA) : undefined, results.serieA, 'serieA', serieALadder, minSerieA),
     serieB: team.division === 'B' ? (results.serieB === 'Campeão' ? 'Campeão' : 'Subir') : 'Nenhuma',
     copaBrasil: adjustGoal(currentGoals.copaBrasil, results.copaBrasil, 'copaBrasil', copaBrasilLadder, minCopa),
     internacional: adjustGoal(currentGoals.internacional, results.internacional, 'internacional', interLadder, minInter)

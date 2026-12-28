@@ -78,6 +78,7 @@ export function lerTemporadaBrasfoot(texto: string): TemporadaBrasfoot {
   const SA = comp(/serie a$/), SB = comp(/serie b$/), CB = comp(/^copa do brasil$/);
   const LIB = compInt(/libertadores/), SUD = compInt(/sudamericana|sul americana/);
   const campeao = new Map(t.campeoes.map((c) => [c.competicao, c.campeao]));
+  const vice = new Map(t.campeoes.map((c) => [c.competicao, c.vice]));
   const fases = t.fases;
 
   /** jogos do clube na competição, fase mais longe e o último jogo */
@@ -115,12 +116,15 @@ export function lerTemporadaBrasfoot(texto: string): TemporadaBrasfoot {
       const pos = c.posicao ? `${c.posicao}º de ${c.de} na liga` : '';
       const emAndamento = !campeao.has(c.liga) && !t.temporadaCompleta;
       if (c.liga === SA) {
+        // meta por posição: a da fase de liga; o mata-mata pode melhorar (final = Top 2, semi = Top 4, quartas = Top 6)
+        const lugar = c.posicao ?? 99;
+        let degrau = lugar <= 2 ? 4 : lugar <= 4 ? 3 : lugar <= 6 ? 2 : 1;
+        if (vice.get(c.liga) === c.i || (p?.fase && ordemFase(p.fase) === 7)) degrau = Math.max(degrau, 4);
+        else if (p?.fase === 'Semifinal') degrau = Math.max(degrau, 3);
+        else if (p?.fase === 'Quartas') degrau = Math.max(degrau, 2);
         const valor = c.situacao === 'Rebaixado' ? 'Rebaixado'
           : p?.venceu || c.situacao === 'Campeão' ? 'Campeão'
-          : p?.fase && ordemFase(p.fase) === 7 ? 'Final'
-          : p?.fase === 'Semifinal' ? 'Semi Final'
-          : p?.fase === 'Quartas' ? 'Quartas de Final'
-          : 'Permanecer';
+          : ['Permanecer', 'Top 6', 'Top 4', 'Top 2'][degrau - 1];
         r.serieA = { valor, origem: t.competicoes[c.liga].nome, detalhe: [pos, p?.fase && ordemFase(p.fase) >= 5 && valor !== 'Campeão' ? p.detalhe : ''].filter(Boolean).join(' · '), emAndamento };
       } else {
         const valor = c.situacao === 'Campeão' || p?.venceu ? 'Campeão' : c.situacao === 'Promovido' ? 'Subir' : 'Não Subir';

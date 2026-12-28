@@ -1,5 +1,5 @@
 import React from 'react';
-import { calculateGoalXP, formatGoalName } from '../services/seasonService';
+import { calculateGoalXP, formatGoalName, formatGoalSerieA } from '../services/seasonService';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 
@@ -266,7 +266,7 @@ const ClubDetailsModal: React.FC<ClubDetailsModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg-color)', padding: '0.75rem 1rem', borderRadius: '8px', borderLeft: '4px solid #eab308' }}>
                 <div>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>CAMPEONATO BRASILEIRO (SÉRIE A)</span>
-                  <strong style={{ color: 'var(--text-color)', fontSize: '1rem' }}>{formatGoalName(team.goals?.serieA || 'Permanecer')}</strong>
+                  <strong style={{ color: 'var(--text-color)', fontSize: '1rem' }}>{formatGoalSerieA(team.goals?.serieA || 'Permanecer')}</strong>
                 </div>
                 <span style={{ background: 'var(--card-bg)', padding: '4px 10px', borderRadius: '6px', fontWeight: 'bold', color: '#eab308', fontSize: '0.85rem' }}>
                   {getGoalXP('serieA', team.goals?.serieA || 'Permanecer')}
