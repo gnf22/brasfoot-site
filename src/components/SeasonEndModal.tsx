@@ -203,7 +203,18 @@ const SeasonEndModal: React.FC<SeasonEndModalProps> = ({
             statusType = 'confianca';
             statusText = '⚠️ VOTO DE CONFIANÇA DA DIRETORIA';
             statusDesc = `Voto de confiança da diretoria (${newPrestige} pts - Risco: ${Math.round(riskPercent)}%)`;
-            await updateDoc(userRef, { prestige: newPrestige });
+            if (yearsLeft <= 1) {
+              // contrato acabando: o voto de confiança vem com proposta de só 1 ano
+              statusText = '⚠️ VOTO DE CONFIANÇA · PROPOSTA DE 1 ANO';
+              statusDesc += ' -> Proposta de Renovação (1 Ano)';
+              renewedCoaches.push(`${team.ownerName} (${team.name})`);
+              await updateDoc(userRef, {
+                prestige: newPrestige,
+                pendingRenewal: { teamId: team.id, teamName: team.name, years: 1 }
+              });
+            } else {
+              await updateDoc(userRef, { prestige: newPrestige });
+            }
           } else if (yearsLeft <= 1) {
             const offeredYears = team.defaultContractYears || team.contractYears || 2;
             statusType = 'renovacao';
