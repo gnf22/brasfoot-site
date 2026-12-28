@@ -27,7 +27,6 @@ export const JOGADORES: JogadorCx[] = [
   {"id": "L-luis-suarez", "n": "Luis Suárez", "p": "A", "t": "L", "d": "Uruguai · 2014–2016", "f": 89},
   {"id": "L-luka-modric", "n": "Luka Modrić", "p": "M", "t": "L", "d": "Croácia · 2016–2018", "f": 89},
   {"id": "L-marco-van-basten", "n": "Marco van Basten", "p": "A", "t": "L", "d": "Holanda · 1987–1992", "f": 89},
-  {"id": "L-neymar", "n": "Neymar", "p": "A", "t": "L", "d": "Brasil · 2013–2017", "f": 89},
   {"id": "L-paolo-maldini", "n": "Paolo Maldini", "p": "Z", "t": "L", "d": "Itália · 1994–2003", "f": 89},
   {"id": "L-roberto-baggio", "n": "Roberto Baggio", "p": "A", "t": "L", "d": "Itália · 1993–1994", "f": 89},
   {"id": "L-romario", "n": "Romário", "p": "A", "t": "L", "d": "Brasil · 1988–1994", "f": 89},
