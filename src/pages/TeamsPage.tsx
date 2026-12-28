@@ -16,6 +16,9 @@ import { Candidatura, EscolhaState, MAX_OPCOES, encerrarJanelaEResolver, ouvirCa
 import CandidaturasPanel from '../components/escolha/CandidaturasPanel';
 import EscolhaView from '../components/escolha/EscolhaView';
 import { baixarCompetidores, competidoresClubes } from '../services/competidoresExport';
+import CaixinhaCGF from '../components/caixinha/CaixinhaCGF';
+import CartasAdminModal from '../components/caixinha/CartasAdminModal';
+import { CaixinhaConfig, ouvirConfigCaixinha } from '../services/caixinhaService';
 
 interface Team {
   id: string;
@@ -121,6 +124,11 @@ const TeamsPage: React.FC = () => {
   );
 
   useEffect(() => escolhaCache.subscribe((e) => setEscolha(e)), []);
+
+  // Caixinha de presente da CGF
+  const [caixinha, setCaixinha] = useState<CaixinhaConfig | null>(null);
+  const [cartasAdminAberto, setCartasAdminAberto] = useState(false);
+  useEffect(() => ouvirConfigCaixinha(setCaixinha), []);
   const [contagem, setContagem] = useState<Record<string, number>>({});
   useEffect(() => contagemCaches.clubes.subscribe(setContagem), []);
   useEffect(() => {
@@ -779,6 +787,13 @@ const TeamsPage: React.FC = () => {
                   >
                     ⬇ Exportar competidores
                   </button>
+                  <button
+                    className="btn-secondary"
+                    title="Abrir e fechar a caixinha, ler as cartas dos técnicos e aprovar os presentes"
+                    onClick={() => setCartasAdminAberto(true)}
+                  >
+                    🎁 Caixinha da CGF{caixinha?.aberta ? ' (aberta)' : ''}
+                  </button>
                 </>
               )}
               <button 
@@ -829,9 +844,15 @@ const TeamsPage: React.FC = () => {
             
             return (
               <div key={division} className="division-section">
-                <h2 className="division-title" style={{ marginTop: division === 'A' ? '1rem' : '2rem', marginBottom: '1rem', color: 'var(--primary-color)' }}>
-                  Série {division}
-                </h2>
+                <div className={division === 'A' ? 'cx-title-row' : undefined}>
+                  <h2 className="division-title" style={{ marginTop: division === 'A' ? '1rem' : '2rem', marginBottom: '1rem', color: 'var(--primary-color)' }}>
+                    Série {division}
+                  </h2>
+                  {division === 'A' && (() => {
+                    const meuClube = teams.find(t => t.ownerId === userData.uid);
+                    return <CaixinhaCGF config={caixinha} uid={userData.uid} nome={userData.name} team={meuClube ? { id: meuClube.id, name: meuClube.name } : null} />;
+                  })()}
+                </div>
                 <main className="teams-grid">
                   {divisionTeams.map(team => {
                     const isMyTeam = team.ownerId === userData.uid;
@@ -1718,6 +1739,9 @@ const TeamsPage: React.FC = () => {
         </div>
       )}
 
+      {isAdmin && cartasAdminAberto && (
+        <CartasAdminModal config={caixinha} anoTemporada={season.currentYear} teams={teams} onFechar={() => setCartasAdminAberto(false)} />
+      )}
       <AlertModal alert={alertMsg} onClose={() => setAlertMsg(null)} />
     </div>
   );
