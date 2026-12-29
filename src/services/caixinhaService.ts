@@ -112,9 +112,10 @@ export const marcarPresenteVisto = (uid: string) => updateDoc(doc(db, CARTAS, ui
 export const abrirCaixinha = (ano: number) => setDoc(configCaixinhaRef, { ano, aberta: true });
 export const fecharCaixinha = (ano: number) => setDoc(configCaixinhaRef, { ano, aberta: false });
 
-/** .json com os presentes aprovados, para colocar os jogadores nos clubes do save */
+/** .json com as cartas do ano (aprovadas e pendentes), para colocar os jogadores nos clubes do save */
 export function baixarPresentes(ano: number, cartas: Carta[]) {
-  const presentes = cartas.filter(c => c.ano === ano && c.status === 'aprovada').map(c => ({
+  const presentes = cartas.filter(c => c.ano === ano).map(c => ({
+    status: c.status === 'aprovada' ? 'aprovada' : 'pendente',
     tecnico: c.nome,
     clube: c.teamName,
     jogadores: c.pedidos.map(p => ({ nome: p.n, posicao: NOME_POS[p.p], tipo: p.t === 'L' ? 'lenda' : 'atual', origem: p.d, forca: p.f, ...(p.t === 'L' ? { idade: IDADE_LENDA } : {}) })),
@@ -123,6 +124,8 @@ export function baixarPresentes(ano: number, cartas: Carta[]) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `presentes_cgf_${ano}.json`;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

@@ -51,7 +51,7 @@ const CartasAdminModal: React.FC<Props> = ({ config, anoTemporada, teams, onFech
           {config?.aberta
             ? <button className="btn-secondary" disabled={ocupado} onClick={() => fazer(() => fecharCaixinha(ano))}>🔒 Fechar caixinha</button>
             : <button className="btn-primary" disabled={ocupado} onClick={() => fazer(() => abrirCaixinha(config?.ano ?? anoTemporada))}>🎁 Abrir caixinha {config ? '' : `(${anoTemporada})`}</button>}
-          <button className="btn-secondary" disabled={!doAno.some(c => c.status === 'aprovada')} onClick={() => baixarPresentes(ano, doAno)} title="Para eu colocar os jogadores nos clubes do save">⬇ Baixar presentes (.json)</button>
+          <button className="btn-secondary" disabled={!doAno.length} onClick={() => baixarPresentes(ano, doAno)} title="Todas as cartas do ano, marcadas como aprovada ou pendente">⬇ Baixar presentes (.json)</button>
         </div>
         <div className="cx-cartas">
           {doAno.map(c => (
