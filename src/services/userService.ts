@@ -28,6 +28,7 @@ export interface UserData {
     cor?: string;         // cor da tela do celular (padrão: cor do clube)
     faixa?: string | null; // faixas na tela do celular (ex.: rubro-negro)
     clausula?: string;    // 3ª cláusula do contrato, própria de cada clube
+    tipo?: 'retorno' | 'renovacao'; // renovacao: ele já é o técnico do clube e o contrato venceu
   } | null;
 }
 

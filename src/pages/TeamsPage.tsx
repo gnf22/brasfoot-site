@@ -853,11 +853,15 @@ const TeamsPage: React.FC = () => {
                     const meuClube = teams.find(t => t.ownerId === userData.uid);
                     return <CaixinhaCGF config={caixinha} uid={userData.uid} nome={userData.name} team={meuClube ? { id: meuClube.id, name: meuClube.name } : null} />;
                   })()}
-                  {division === 'A' && userData.ligacao && !userData.teamId && (() => {
+                  {division === 'A' && userData.ligacao && (() => {
                     // ligação especial de um clube (users/{uid}.ligacao); o clube já pode estar com ele no meio da assinatura
-                    const t = teams.find(x => x.id === userData.ligacao!.teamId);
-                    return t && (!t.ownerId || t.ownerId === userData.uid)
-                      ? <LigacaoCGF key={t.id} userData={userData} team={t} temporada={season.currentYear} /> : null;
+                    const lig = userData.ligacao!;
+                    const t = teams.find(x => x.id === lig.teamId);
+                    if (!t) return null;
+                    const ok = lig.tipo === 'renovacao'
+                      ? userData.teamId === t.id && t.ownerId === userData.uid
+                      : !userData.teamId && (!t.ownerId || t.ownerId === userData.uid);
+                    return ok ? <LigacaoCGF key={t.id} userData={userData} team={t} temporada={season.currentYear} /> : null;
                   })()}
                 </div>
                 <main className="teams-grid">
@@ -1120,7 +1124,8 @@ const TeamsPage: React.FC = () => {
         />
       )}
 
-      {userData && (
+      {/* com uma ligação especial pendente, a proposta automática espera */}
+      {userData && !userData.ligacao && (
         <RenewalModal
           userData={userData}
           season={season}

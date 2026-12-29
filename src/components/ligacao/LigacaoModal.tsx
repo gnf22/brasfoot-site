@@ -96,13 +96,19 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
   const assinatura = lig.assinatura || userData.name;
   const clube = lig.nomeOficial || team.name;
   const fim = temporada + lig.years - 1;
+  // 'renovacao': ele já é o técnico e o contrato venceu; 'retorno' (padrão): o clube o quer de volta
+  const renovacao = lig.tipo === 'renovacao';
 
-  const falas = useMemo(() => lig.falas && lig.falas.length ? lig.falas : [
+  const falas = useMemo(() => lig.falas && lig.falas.length ? lig.falas : renovacao ? [
+    `Alô, ${nome}? Aqui é a presidência do ${team.name}.`,
+    'O seu contrato acabou, e a diretoria não quer nem ouvir falar em outro técnico.',
+    `Queremos renovar: ${lig.years} anos. Só falta a sua assinatura.`,
+  ] : [
     `Alô, ${nome}? Aqui é a presidência do ${team.name}.`,
     'A gente sabe que a sua saída não foi do jeito que deveria. Foi um erro nosso.',
     'Você é um técnico histórico deste clube. A torcida pede o seu nome toda rodada.',
     `Queremos você de volta. O contrato já está pronto: ${lig.years} anos. Só falta a sua assinatura.`,
-  ], [lig, nome, team.name]);
+  ], [lig, nome, team.name, renovacao]);
 
   useEffect(() => {
     if (fase === 'assinado') return;
@@ -126,6 +132,13 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
     const animacao = new Promise(r => window.setTimeout(r, 3000));
     setSalvando(true);
     try {
+      if (renovacao) {
+        await updateDoc(doc(db, 'teams', team.id), { contractStartYear: temporada, contractYears: lig.years });
+        await animacao;
+        setFase('assinado');
+        setSalvando(false);
+        return;
+      }
       await updateDoc(doc(db, 'teams', team.id), {
         ownerId: userData.uid,
         ownerName: userData.name,
@@ -151,7 +164,10 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
   const concluir = async () => {
     setSalvando(true);
     try {
-      await updateDoc(doc(db, 'users', userData.uid), { teamId: team.id, declaredInterestTeamId: null, ligacao: null });
+      await updateDoc(doc(db, 'users', userData.uid), renovacao
+        // a renovação substitui a proposta automática de renovação
+        ? { ligacao: null, pendingRenewal: null }
+        : { teamId: team.id, declaredInterestTeamId: null, ligacao: null });
     } catch (e) {
       console.error(e);
       setErro('Não deu para concluir agora. Tente de novo.');
@@ -212,7 +228,9 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
             </>
           ) : (
             <>
-              <div className="cx-rule">⚠️ <span><b>Recusar de vez?</b> A proposta do {team.name} não volta mais.</span></div>
+              <div className="cx-rule">⚠️ <span><b>Recusar de vez?</b> {renovacao
+                ? 'A ligação não volta mais. Depois você decide pela proposta padrão de renovação.'
+                : `A proposta do ${team.name} não volta mais.`}</span></div>
               {erro && <div className="cx-err">{erro}</div>}
               <div className="cx-actions">
                 <button className="btn-secondary" disabled={salvando} onClick={() => { setFase('conversa'); setVisiveis(falas.length + 1); }}>Voltar à ligação</button>
@@ -230,7 +248,7 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
               <img src={team.logoUrl} alt="" />
               <div>
                 <div className="lig-papel-clube">{clube}</div>
-                <div className="lig-papel-tit">Contrato de trabalho de treinador</div>
+                <div className="lig-papel-tit">{renovacao ? 'Renovação de contrato de treinador' : 'Contrato de trabalho de treinador'}</div>
               </div>
             </div>
             <p>
@@ -238,7 +256,9 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
               doravante TREINADOR, ajustam o seguinte:
             </p>
             <ol>
-              <li>O TREINADOR volta a comandar o futebol profissional do {team.name}.</li>
+              <li>{renovacao
+                ? `O TREINADOR permanece no comando do futebol profissional do ${team.name}.`
+                : `O TREINADOR volta a comandar o futebol profissional do ${team.name}.`}</li>
               <li>O contrato vale por <b>{lig.years} anos</b>, da temporada {temporada} até o fim da temporada {fim}.</li>
               <li>{lig.clausula || 'O CONTRATANTE reconhece o TREINADOR como técnico histórico do clube.'}</li>
             </ol>
@@ -272,7 +292,7 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
           {fase === 'assinando' && <div className="cx-hint lig-centro">Assinando…</div>}
           {fase === 'assinado' && (
             <>
-              <h3 className="cx-h lig-volta">{assinatura} está de volta ao {team.name}!</h3>
+              <h3 className="cx-h lig-volta">{renovacao ? `${assinatura} renovou com o ${team.name}!` : `${assinatura} está de volta ao ${team.name}!`}</h3>
               <div className="cx-sub">{lig.years} anos de contrato, até {fim}.</div>
               <div className="cx-actions">
                 <button className="btn-primary cx-green" disabled={salvando} onClick={concluir}>Bora, {team.name}!</button>
