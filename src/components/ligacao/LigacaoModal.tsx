@@ -200,7 +200,7 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
           referrerPolicy="strict-origin-when-cross-origin"
         />
       )}
-      {fase === 'assinado' && <Confete />}
+      {fase === 'assinado' && <Confete cores={coresDoClube(lig.cor || team.color, lig.faixa)} />}
 
       {(fase === 'conversa' || fase === 'recusar') && (
         <div className="modal-content cx-modal lig-modal">
@@ -309,15 +309,25 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
   );
 };
 
-const Confete: React.FC = () => {
+/** Cores do clube para o papel picado: a cor principal e a das faixas (ou branco/preto para contrastar). */
+function coresDoClube(cor?: string, faixa?: string | null): string[] {
+  const c = cor || '#dc2626';
+  const hex = c.replace('#', '');
+  const n = parseInt(hex.length === 3 ? hex.split('').map(x => x + x).join('') : hex, 16);
+  const escura = ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 90;
+  const outra = faixa || (escura ? '#ffffff' : '#111111');
+  return outra.toLowerCase() === c.toLowerCase() ? [c, escura ? '#ffffff' : '#111111'] : [c, outra];
+}
+
+const Confete: React.FC<{ cores: string[] }> = ({ cores }) => {
   const pecas = useMemo(() => Array.from({ length: 90 }, (_, i) => ({
     left: Math.random() * 100,
     delay: Math.random() * 1.8,
     dur: 2.6 + Math.random() * 2.2,
-    cor: i % 2 === 0 ? '#111' : '#dc2626',
+    cor: cores[i % cores.length],
     rot: Math.random() * 360,
     w: 6 + Math.random() * 6,
-  })), []);
+  })), [cores.join()]);
   return (
     <div className="lig-confete" aria-hidden>
       {pecas.map((p, i) => (
