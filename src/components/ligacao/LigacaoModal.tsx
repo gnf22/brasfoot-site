@@ -240,7 +240,7 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
             <ol>
               <li>O TREINADOR volta a comandar o futebol profissional do {team.name}.</li>
               <li>O contrato vale por <b>{lig.years} anos</b>, da temporada {temporada} até o fim da temporada {fim}.</li>
-              <li>O CONTRATANTE reconhece o TREINADOR como técnico histórico do clube.</li>
+              <li>{lig.clausula || 'O CONTRATANTE reconhece o TREINADOR como técnico histórico do clube.'}</li>
             </ol>
             <div className="lig-assinaturas">
               <div className="lig-ass">

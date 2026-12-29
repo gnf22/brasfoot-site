@@ -27,6 +27,7 @@ export interface UserData {
     nomeOficial?: string; // nome do clube no contrato
     cor?: string;         // cor da tela do celular (padrão: cor do clube)
     faixa?: string | null; // faixas na tela do celular (ex.: rubro-negro)
+    clausula?: string;    // 3ª cláusula do contrato, própria de cada clube
   } | null;
 }
 
