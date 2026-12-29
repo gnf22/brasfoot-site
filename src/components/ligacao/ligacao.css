@@ -91,7 +91,7 @@
 
 /* celular */
 .lig-tela-cel { animation: lig-brilho 1.6s ease-in-out infinite; }
-@keyframes lig-brilho { 0%, 45%, 100% { fill: #22c55e; } 20% { fill: #86efac; } }
+@keyframes lig-brilho { 0%, 45%, 100% { opacity: 0; } 20% { opacity: .35; } }
 .lig-cel-wrap { display: flex; justify-content: center; margin-bottom: 2px; }
 .lig-cel { width: 120px; height: auto; overflow: visible; animation: lig-atende .5s cubic-bezier(.2,1.4,.4,1); }
 @keyframes lig-atende { from { transform: translateY(30px) rotate(-14deg) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }

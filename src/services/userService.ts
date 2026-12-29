@@ -25,6 +25,8 @@ export interface UserData {
     hinoNome?: string;
     assinatura?: string;  // nome escrito na assinatura do contrato
     nomeOficial?: string; // nome do clube no contrato
+    cor?: string;         // cor da tela do celular (padrão: cor do clube)
+    faixa?: string | null; // faixas na tela do celular (ex.: rubro-negro)
   } | null;
 }
 

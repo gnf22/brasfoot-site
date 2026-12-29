@@ -1,7 +1,7 @@
 import React from 'react';
 
 /** A mesinha da CGF com um celular vibrando em cima (ou vazia: o celular já está na mão). */
-const MesaTelefone: React.FC<{ fora?: boolean; logo?: string; className?: string }> = ({ fora, logo, className }) => (
+const MesaTelefone: React.FC<{ fora?: boolean; logo?: string; cor?: string; className?: string }> = ({ fora, logo, cor = '#dc2626', className }) => (
   <svg viewBox="0 0 195 205" className={`cx-desk ${className || ''}`} aria-hidden="true">
     <ellipse cx="98" cy="196" rx="86" ry="9" fill="#000" opacity=".08" />
     <rect x="72" y="46" width="6" height="96" fill="#5b3a22" />
@@ -28,8 +28,14 @@ const MesaTelefone: React.FC<{ fora?: boolean; logo?: string; className?: string
         <polygon points="70.7,76 101.9,94 101.9,97 70.7,79" fill="#374151" />
         <polygon points="101.9,94 119.3,84 119.3,87 101.9,97" fill="#1f2937" />
         <polygon points="88.1,66 119.3,84 101.9,94 70.7,76" fill="#111827" />
-        <polygon className="lig-tela-cel" points="89.1,68.1 115.7,83.4 100.9,91.9 74.3,76.6" fill="#22c55e" />
-        {logo && <image href={logo} x="-7" y="-7" width="14" height="14" transform="matrix(0.866,0.5,-0.866,0.5,95,80)" />}
+        <polygon points="89.1,68.1 115.7,83.4 100.9,91.9 74.3,76.6" fill={cor} />
+        <polygon className="lig-tela-cel" points="89.1,68.1 115.7,83.4 100.9,91.9 74.3,76.6" fill="#fff" />
+        {logo && (
+          <g transform="matrix(0.866,0.5,-0.866,0.5,95,80)">
+            <circle r="9" fill="#fff" />
+            <image href={logo} x="-7" y="-7" width="14" height="14" />
+          </g>
+        )}
         <g className="lig-ondas" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round">
           <path className="o1" d="M64 62 q -7 8 -2 17" />
           <path className="o2" d="M57 57 q -10 13 -3 27" />
@@ -44,7 +50,7 @@ const MesaTelefone: React.FC<{ fora?: boolean; logo?: string; className?: string
 export default MesaTelefone;
 
 /** O celular na mão, em ligação: escudo do clube na tela, tempo e ondas de som. */
-export const CelularEmLigacao: React.FC<{ logo: string; tempo: string }> = ({ logo, tempo }) => (
+export const CelularEmLigacao: React.FC<{ logo: string; tempo: string; cor?: string; faixa?: string | null }> = ({ logo, tempo, cor = '#dc2626', faixa = null }) => (
   <svg viewBox="0 0 150 170" className="lig-cel" aria-hidden="true">
     <ellipse cx="75" cy="162" rx="34" ry="5" fill="#000" opacity=".08" />
     <g className="lig-cel-ondas" fill="none" stroke="#22c55e" strokeWidth="3" strokeLinecap="round">
@@ -55,12 +61,16 @@ export const CelularEmLigacao: React.FC<{ logo: string; tempo: string }> = ({ lo
     </g>
     <rect x="42" y="8" width="66" height="148" rx="14" fill="#111827" />
     <rect x="46" y="14" width="58" height="136" rx="10" fill="#f8fafc" />
-    <rect x="64" y="17" width="22" height="5" rx="2.5" fill="#111827" />
-    <rect x="46" y="14" width="58" height="62" rx="10" fill="#dc2626" />
-    <rect x="46" y="60" width="58" height="16" fill="#dc2626" />
-    <rect x="46" y="44" width="58" height="5" fill="#111" opacity=".85" />
-    <rect x="46" y="54" width="58" height="5" fill="#111" opacity=".85" />
-    <rect x="46" y="64" width="58" height="5" fill="#111" opacity=".85" />
+    <rect x="46" y="14" width="58" height="62" rx="10" fill={cor} />
+    <rect x="46" y="60" width="58" height="16" fill={cor} />
+    {faixa && (
+      <>
+        <rect x="46" y="44" width="58" height="5" fill={faixa} opacity=".85" />
+        <rect x="46" y="54" width="58" height="5" fill={faixa} opacity=".85" />
+        <rect x="46" y="64" width="58" height="5" fill={faixa} opacity=".85" />
+      </>
+    )}
+    <rect x="64" y="17" width="22" height="5" rx="2.5" fill="#111827" opacity=".6" />
     <circle cx="75" cy="44" r="17" fill="#fff" />
     <image href={logo} x="62" y="31" width="26" height="26" />
     <text x="75" y="92" textAnchor="middle" fontSize="9" fontWeight="800" fill="#111827">em ligação</text>

@@ -13,7 +13,7 @@ import './ligacao.css';
 
 interface Props {
   userData: UserData;
-  team: { id: string; name: string; logoUrl: string };
+  team: { id: string; name: string; logoUrl: string; color?: string };
   temporada: number;
 }
 
@@ -69,7 +69,7 @@ const LigacaoCGF: React.FC<Props> = ({ userData, team, temporada }) => {
         onClick={() => setAberto(true)}
         onKeyDown={e => { if (e.key === 'Enter') setAberto(true); }}>
         <div className="cx-say lig-say"><b>📱 Celular tocando!</b>O {team.name} está ligando. Clique para atender</div>
-        <MesaTelefone logo={team.logoUrl} />
+        <MesaTelefone logo={team.logoUrl} cor={userData.ligacao?.cor || team.color} />
       </div>
       {aberto && <LigacaoModal userData={userData} team={team} temporada={temporada} onFechar={() => setAberto(false)} />}
     </>
@@ -188,7 +188,7 @@ const LigacaoModal: React.FC<Props & { onFechar: () => void }> = ({ userData, te
 
       {(fase === 'conversa' || fase === 'recusar') && (
         <div className="modal-content cx-modal lig-modal">
-          <div className="lig-cel-wrap"><CelularEmLigacao logo={team.logoUrl} tempo={tempo} /></div>
+          <div className="lig-cel-wrap"><CelularEmLigacao logo={team.logoUrl} tempo={tempo} cor={lig.cor || team.color} faixa={lig.faixa ?? null} /></div>
           <h3 className="cx-h">Ligação do {team.name}</h3>
           <div className="lig-status">
             <img src={team.logoUrl} alt="" />
