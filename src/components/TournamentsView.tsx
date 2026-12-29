@@ -177,6 +177,7 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
 
   const isAdmin = isAdminEmail(user?.email);
   const hasNationalTeam = !!userData?.nationalTeamId;
+  const minhaSelecaoNome = nationalTeams.find(t => t.id === userData?.nationalTeamId)?.name;
 
   // Candidaturas + pênaltis (mesmo sistema dos clubes, com processo próprio por torneio)
   const usaCand = CONTEXTOS_ATIVOS.includes(type);
@@ -720,7 +721,7 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
             ) : selecoesEmDisputa.has(team.id) ? (
               <span className="esc-mini disputa" title="Em disputa nesta rodada">disputa</span>
             ) : (
-              <div title={podeCandidatar ? `Suas ${MAX_OPCOES} opções já foram usadas` : escolhaAtiva ? 'Escolha em andamento' : !transferWindowOpen ? 'Mercado Fechado' : 'Bloqueado'}
+              <div title={podeCandidatar ? `Suas ${MAX_OPCOES} opções já foram usadas` : escolhaAtiva ? 'Escolha em andamento' : !transferWindowOpen ? 'Mercado Fechado' : hasNationalTeam ? `Você já é técnico ${minhaSelecaoNome ? 'de ' + minhaSelecaoNome : 'de uma seleção'}` : 'Bloqueado'}
                 style={{ display: 'flex', alignItems: 'center', opacity: 0.5, paddingRight: '4px' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
               </div>
@@ -939,6 +940,7 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
               ctx={type}
               uid={userData.uid}
               temClube={hasNationalTeam}
+              atualNome={minhaSelecaoNome}
               opcoes={minhasOpcoes}
               teams={selecoesTorneio}
               users={allUsers}

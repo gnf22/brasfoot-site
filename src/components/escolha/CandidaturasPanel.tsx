@@ -9,6 +9,7 @@ interface Props {
   ctx: ContextoId;
   uid: string;
   temClube: boolean;
+  atualNome?: string; // time que o técnico já treina (explica por que não pode se candidatar)
   opcoes: string[];
   teams: (TimeBasico & { clubStatus?: string })[];
   users: UsuarioBasico[];
@@ -19,7 +20,7 @@ interface Props {
 
 const COR_STATUS: Record<string, string> = { Grande: '#3b82f6', Médio: '#10b981', Pequeno: '#64748b' };
 
-const CandidaturasPanel: React.FC<Props> = ({ ctx, uid, temClube, opcoes, teams, users, isAdmin, processando, onEncerrar }) => {
+const CandidaturasPanel: React.FC<Props> = ({ ctx, uid, temClube, atualNome, opcoes, teams, users, isAdmin, processando, onEncerrar }) => {
   const [enviadas, setEnviadas] = useState<Record<string, Candidatura>>({});
   const T = TEXTOS[ctx];
   const campo = CONTEXTOS[ctx].campoUser;
@@ -98,6 +99,17 @@ const CandidaturasPanel: React.FC<Props> = ({ ctx, uid, temClube, opcoes, teams,
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {temClube && (
+        <div className="esc-card">
+          <div className="esc-h">
+            <div>
+              <h2>Suas candidaturas</h2>
+              <p>Você já é técnico {atualNome ? <>de <b>{atualNome}</b></> : T.num}. Quem já treina {T.um === 'seleção' ? 'uma seleção' : 'um clube'} não se candidata a outr{T.um === 'seleção' ? 'a' : 'o'}: para concorrer, é preciso deixar o cargo antes.</p>
+            </div>
           </div>
         </div>
       )}
