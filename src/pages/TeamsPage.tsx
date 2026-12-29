@@ -9,6 +9,7 @@ import { SeasonData, NewsItem, BalancoTemporada, subscribeBalancos, updateSeason
 import SeasonEndModal from '../components/SeasonEndModal';
 import SeasonReportModal from '../components/SeasonReportModal';
 import RenewalModal from '../components/RenewalModal';
+import LigacaoModal from '../components/ligacao/LigacaoModal';
 import ClubDetailsModal from '../components/ClubDetailsModal';
 import AlertModal, { AlertMessage } from '../components/AlertModal';
 import { teamsCache, nationalTeamsCache, usersCache, globalSettingsCache, seasonCache, escolhaCache, contagemCaches } from '../services/cacheService';
@@ -1120,6 +1121,12 @@ const TeamsPage: React.FC = () => {
           onClose={() => {}}
         />
       )}
+
+      {/* Ligação especial de um clube (users/{uid}.ligacao) */}
+      {userData?.ligacao && !userData.teamId && (() => {
+        const t = teams.find(x => x.id === userData.ligacao!.teamId);
+        return t && !t.ownerId ? <LigacaoModal key={t.id} userData={userData} team={t} temporada={season.currentYear} /> : null;
+      })()}
 
       {/* Modal Cadastrar Clube */}
       {createTeamModalOpen && (

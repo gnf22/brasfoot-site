@@ -15,6 +15,15 @@ export interface UserData {
     teamName: string;
     years: number;
   } | null;
+  // ligação especial de um clube (só quem tem o campo vê)
+  ligacao?: {
+    teamId: string;
+    years: number;
+    de?: string;
+    falas?: string[];
+    hino?: string;      // id do vídeo do YouTube que toca ao atender
+    hinoNome?: string;
+  } | null;
 }
 
 export const checkAndAddUser = async (user: any): Promise<UserData> => {
