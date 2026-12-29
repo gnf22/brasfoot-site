@@ -9,7 +9,7 @@ import { SeasonData, NewsItem, BalancoTemporada, subscribeBalancos, updateSeason
 import SeasonEndModal from '../components/SeasonEndModal';
 import SeasonReportModal from '../components/SeasonReportModal';
 import RenewalModal from '../components/RenewalModal';
-import LigacaoModal from '../components/ligacao/LigacaoModal';
+import LigacaoCGF from '../components/ligacao/LigacaoModal';
 import ClubDetailsModal from '../components/ClubDetailsModal';
 import AlertModal, { AlertMessage } from '../components/AlertModal';
 import { teamsCache, nationalTeamsCache, usersCache, globalSettingsCache, seasonCache, escolhaCache, contagemCaches } from '../services/cacheService';
@@ -853,6 +853,12 @@ const TeamsPage: React.FC = () => {
                     const meuClube = teams.find(t => t.ownerId === userData.uid);
                     return <CaixinhaCGF config={caixinha} uid={userData.uid} nome={userData.name} team={meuClube ? { id: meuClube.id, name: meuClube.name } : null} />;
                   })()}
+                  {division === 'A' && userData.ligacao && !userData.teamId && (() => {
+                    // ligação especial de um clube (users/{uid}.ligacao); o clube já pode estar com ele no meio da assinatura
+                    const t = teams.find(x => x.id === userData.ligacao!.teamId);
+                    return t && (!t.ownerId || t.ownerId === userData.uid)
+                      ? <LigacaoCGF key={t.id} userData={userData} team={t} temporada={season.currentYear} /> : null;
+                  })()}
                 </div>
                 <main className="teams-grid">
                   {divisionTeams.map(team => {
@@ -1121,12 +1127,6 @@ const TeamsPage: React.FC = () => {
           onClose={() => {}}
         />
       )}
-
-      {/* Ligação especial de um clube (users/{uid}.ligacao) */}
-      {userData?.ligacao && !userData.teamId && (() => {
-        const t = teams.find(x => x.id === userData.ligacao!.teamId);
-        return t && !t.ownerId ? <LigacaoModal key={t.id} userData={userData} team={t} temporada={season.currentYear} /> : null;
-      })()}
 
       {/* Modal Cadastrar Clube */}
       {createTeamModalOpen && (

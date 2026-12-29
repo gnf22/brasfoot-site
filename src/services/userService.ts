@@ -23,6 +23,8 @@ export interface UserData {
     falas?: string[];
     hino?: string;      // id do vídeo do YouTube que toca ao atender
     hinoNome?: string;
+    assinatura?: string;  // nome escrito na assinatura do contrato
+    nomeOficial?: string; // nome do clube no contrato
   } | null;
 }
 
