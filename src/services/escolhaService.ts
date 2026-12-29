@@ -335,8 +335,8 @@ export const rodadaResolvida = (linhas: Linha[] = []) => linhas.every(l => l.sta
 export const semClube = (state: EscolhaState) =>
   Object.entries(state.tecnicos).filter(([, t]) => !t.clube).map(([uid]) => uid);
 
-// contextos com o sistema de candidaturas ligado (a Copa do Mundo segue no modelo antigo)
-export const CONTEXTOS_ATIVOS: ContextoId[] = ['clubes', 'euro_copa'];
+// contextos com o sistema de candidaturas ligado (clubes, Euro & Copa América e Copa do Mundo)
+export const CONTEXTOS_ATIVOS: ContextoId[] = ['clubes', 'euro_copa', 'world_cup'];
 
 const T_CLUBE = {
   um: 'clube', uns: 'clubes', Uns: 'Clubes', nenhum: 'nenhum clube', escolhidos: 'escolhidos', definidos: 'definidos',

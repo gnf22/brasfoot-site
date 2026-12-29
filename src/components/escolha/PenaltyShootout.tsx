@@ -114,7 +114,9 @@ const PenaltyShootout: React.FC<Props> = ({ disputa, inicio, aoVivo, onClose }) 
                 const visiveis = minhas.filter(x => x.i < prontas);
                 const gols = visiveis.filter(x => x.c.resultado === 'gol').length;
                 const fora = p.uid !== disputa.vencedor && prontas > ultimaDe(p.uid);
-                const slots = Math.max(5, minhas.length);
+                // 5 casas; as alternadas aparecem uma a uma, quando a cobrança começa (o total já sorteado não aparece antes)
+                const iniciadas = atual ? disputa.cobrancas.indexOf(atual) + 1 : prontas;
+                const slots = Math.max(5, minhas.filter(x => x.i < iniciadas).length);
                 return (
                   <div key={p.uid} className={`pk-row ${atual?.uid === p.uid ? 'cur' : ''} ${fora ? 'out' : ''}`}>
                     <div className="pk-av" style={{ background: p.cor }}>

@@ -692,7 +692,7 @@ const TournamentsView: React.FC<TournamentsViewProps> = ({ type }) => {
             </button>
           )}
 
-          {/* Candidaturas (Euro & Copa América) */}
+          {/* Candidaturas (Euro, Copa América e Copa do Mundo) */}
           {nCand > 0 && (
             <span className="esc-conta mini" title={`${nCand} ${nCand === 1 ? 'candidatura' : 'candidaturas'}`}>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path></svg>{nCand}
