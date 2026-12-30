@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { SeasonData, NewsItem, updateSeasonYear, salvarBalanco, calculateGoalXP, formatGoalName, formatGoalSerieA, calculateNextSeasonGoals, calcularRiscoDemissao } from '../services/seasonService';
+import { SeasonData, NewsItem, updateSeasonYear, salvarBalanco, calculateGoalXP, formatGoalName, formatGoalSerieA, calculateNextSeasonGoals, calcularRiscoDemissao, BalancoTemporada } from '../services/seasonService';
+import { historicoDoClube } from '../services/metasJustas';
 import { lerTemporadaBrasfoot, CompSite, ResultadoDoJogo } from '../services/brasfootTemporada';
 import AlertModal, { AlertMessage } from './AlertModal';
 
@@ -29,6 +30,7 @@ interface SeasonEndModalProps {
   teams: Team[];
   allUsers: any[];
   season: SeasonData;
+  balancos: BalancoTemporada[];
   onClose: () => void;
   onSeasonClosed: (report: NewsItem) => void;
 }
@@ -37,6 +39,7 @@ const SeasonEndModal: React.FC<SeasonEndModalProps> = ({
   teams,
   allUsers,
   season,
+  balancos,
   onClose,
   onSeasonClosed
 }) => {
@@ -161,7 +164,7 @@ const SeasonEndModal: React.FC<SeasonEndModalProps> = ({
         let statusDesc = '';
         let statusType: 'permance' | 'demitido' | 'confianca' | 'renovacao' = 'permance';
         let statusText = '';
-        const nextSeasonGoals = calculateNextSeasonGoals(team, teamRes);
+        const nextSeasonGoals = calculateNextSeasonGoals(team, teamRes, historicoDoClube(team.id, balancos as any, season.currentYear));
         const goalsChanged = JSON.stringify(team.goals || {}) !== JSON.stringify(nextSeasonGoals);
 
         const riskPercent = calcularRiscoDemissao(newPrestige, totalDelta, team.clubStatus);

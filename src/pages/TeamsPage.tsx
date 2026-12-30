@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import TournamentsView from '../components/TournamentsView';
 import { SeasonData, NewsItem, BalancoTemporada, subscribeBalancos, updateSeasonYear, calculateGoalXP, formatGoalName, formatGoalSerieA, demitidoDoClube } from '../services/seasonService';
 import SeasonEndModal from '../components/SeasonEndModal';
+import RecalcularMetasModal from '../components/RecalcularMetasModal';
 import SeasonReportModal from '../components/SeasonReportModal';
 import RenewalModal from '../components/RenewalModal';
 import LigacaoCGF from '../components/ligacao/LigacaoModal';
@@ -58,6 +59,7 @@ const TeamsPage: React.FC = () => {
   // Season State
   const [season, setSeason] = useState<SeasonData>({ currentYear: 2026, status: 'ongoing' });
   const [seasonEndModalOpen, setSeasonEndModalOpen] = useState(false);
+  const [metasModalOpen, setMetasModalOpen] = useState(false);
   const [globoEsporteModalOpen, setGloboEsporteModalOpen] = useState(false);
   const [balancos, setBalancos] = useState<BalancoTemporada[]>([]);
   useEffect(() => subscribeBalancos(setBalancos), []);
@@ -749,6 +751,15 @@ const TeamsPage: React.FC = () => {
                 >
                   🔄 Padronizar Prestígio e Contratos
                 </button>
+                <button
+                  className="btn-primary"
+                  style={{ background: '#10b981', color: '#fff', fontWeight: 'bold', padding: '6px 14px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontSize: '0.85rem' }}
+                  onClick={() => setMetasModalOpen(true)}
+                  title="Recalcular as metas de todos os clubes pelo porte e pelas últimas temporadas"
+                  disabled={processing}
+                >
+                  ⚖️ Recalcular Metas
+                </button>
                 <button 
                   className="btn-primary"
                   style={{ background: '#eab308', color: '#000', fontWeight: 'bold', padding: '6px 16px', borderRadius: '20px', border: 'none', cursor: 'pointer' }}
@@ -1099,11 +1110,21 @@ const TeamsPage: React.FC = () => {
         onEdit={(t) => { setSelectedClubForDetails(null); openEditModal(t); }}
       />
 
+      {metasModalOpen && (
+        <RecalcularMetasModal
+          teams={teams}
+          balancos={balancos}
+          onClose={() => setMetasModalOpen(false)}
+          onDone={(n) => setAlertMsg({ title: 'Metas atualizadas', message: `Novas metas gravadas em ${n} clube${n === 1 ? '' : 's'}.`, type: 'success' })}
+        />
+      )}
+
       {seasonEndModalOpen && (
         <SeasonEndModal
           teams={teams}
           allUsers={allUsers}
           season={season}
+          balancos={balancos}
           onClose={() => setSeasonEndModalOpen(false)}
           onSeasonClosed={(report) => {
             setSelectedNewsArticle(report);

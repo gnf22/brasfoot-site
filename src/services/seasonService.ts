@@ -1,5 +1,6 @@
 import { db } from '../firebase';
 import { doc, getDoc, setDoc, onSnapshot, collection, serverTimestamp } from 'firebase/firestore';
+import { calcularMetasJustas, ResultadosClube } from './metasJustas';
 
 export interface SeasonData {
   currentYear: number;
@@ -267,65 +268,12 @@ export const calcularRiscoDemissao = (newPrestige: number, totalDelta: number, c
 export const demitidoDoClube = (team: { demitidos?: Record<string, number> }, uid: string | null | undefined, temporada: number): boolean =>
   !!uid && team.demitidos?.[uid] === temporada;
 
+/**
+ * Metas da próxima temporada: porte do clube + resultados recentes (esta temporada pesa mais).
+ * historicoAnterior: resultados das temporadas anteriores, da mais recente para a mais antiga.
+ */
 export const calculateNextSeasonGoals = (
-  team: { division?: 'A' | 'B' | 'NONE'; clubStatus?: string; goals?: { serieA?: string; serieB?: string; copaBrasil?: string; internacional?: string } },
-  results: { serieA?: string; serieB?: string; copaBrasil?: string; internacional?: string }
-) => {
-  const status = team.clubStatus || 'Grande';
-  const currentGoals = team.goals || {};
-
-  const adjustGoal = (
-    currentGoal: string | undefined,
-    result: string | undefined,
-    competition: 'serieA' | 'serieB' | 'copaBrasil' | 'internacional',
-    ladder: string[],
-    minIdx: number
-  ): string => {
-    if (!result || result === 'Nenhuma' || result === '-') return currentGoal || ladder[minIdx];
-    const currIdx = Math.max(minIdx, ladder.indexOf(currentGoal || ladder[minIdx]));
-    const resRank = getCompetitionRank(competition, result);
-    const goalRank = currentGoal ? getCompetitionRank(competition, currentGoal) : ladder.indexOf(ladder[minIdx]);
-
-    if (resRank > goalRank) {
-      // Superou a meta: aumenta a exigência para a próxima temporada (+1 degrau)
-      return ladder[Math.min(ladder.length - 1, currIdx + 1)];
-    } else if (resRank < goalRank && resRank > 0) {
-      // Ficou abaixo da meta: reduz a exigência para a próxima temporada (-1 degrau, sem descer do mínimo do porte do clube)
-      return ladder[Math.max(minIdx, currIdx - 1)];
-    }
-    return ladder[currIdx];
-  };
-
-  const serieALadder = SERIE_A_METAS;
-  const minSerieA = status === 'Grande' ? 1 : 0;
-
-  const copaBrasilLadder = [
-    'Primeira Fase',
-    'Segunda Fase',
-    'Terceira Fase',
-    'Oitavas de Final',
-    'Quartas de Final',
-    'Semi Final',
-    'Final',
-    'Campeão'
-  ];
-  const minCopa = status === 'Grande' ? 3 : status === 'Médio' ? 1 : 0;
-
-  const interLadder = [
-    'Pré Libertadores',
-    'Fase de Grupos',
-    'Oitavas de Final',
-    'Quartas de Final',
-    'Semi Final',
-    'Final',
-    'Campeão'
-  ];
-  const minInter = status === 'Grande' ? 1 : 0;
-
-  return {
-    serieA: team.division === 'B' ? 'Nenhuma' : adjustGoal(currentGoals.serieA ? formatGoalSerieA(currentGoals.serieA) : undefined, results.serieA, 'serieA', serieALadder, minSerieA),
-    serieB: team.division === 'B' ? (results.serieB === 'Campeão' ? 'Campeão' : 'Subir') : 'Nenhuma',
-    copaBrasil: adjustGoal(currentGoals.copaBrasil, results.copaBrasil, 'copaBrasil', copaBrasilLadder, minCopa),
-    internacional: adjustGoal(currentGoals.internacional, results.internacional, 'internacional', interLadder, minInter)
-  };
-};
+  team: { division?: 'A' | 'B' | 'NONE'; clubStatus?: string },
+  results: ResultadosClube,
+  historicoAnterior: ResultadosClube[] = []
+) => calcularMetasJustas(team, [results, ...historicoAnterior]);
